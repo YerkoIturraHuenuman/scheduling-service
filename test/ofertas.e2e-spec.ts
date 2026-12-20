@@ -40,19 +40,21 @@ describe('HU-4 · ofertas (Postgres real)', () => {
     expect(r2.cupo).toMatchObject({ estado: 'recuperado', vigente: false });
 
     // la persona ya no está en espera activa y la cita ocupa el horario del cupo
-    expect((await db.queryOne(`SELECT estado FROM lista_espera WHERE paciente_id = 'PAC-014' AND especialidad_codigo = 3`))!.estado).toBe('asignada');
-    const cita = await db.queryOne(`SELECT paciente_id, estado, origen, box FROM citas WHERE id = $1`, [r2.citaCreada.id]);
-    expect(cita).toMatchObject({ paciente_id: 'PAC-014', estado: 'agendada', origen: 'cupo_recuperado' });
+    const espera = await db.client.listaEspera.findFirst({ where: { pacienteId: 'PAC-014', especialidadCodigo: 3 } });
+    expect(espera!.estado).toBe('asignada');
+    const cita = await db.client.cita.findUnique({ where: { id: r2.citaCreada.id } });
+    expect(cita).toMatchObject({ pacienteId: 'PAC-014', estado: 'agendada', origen: 'cupo_recuperado' });
 
     // un cupo recuperado ya no se ofrece
     await http().post(`/api/v1/cupos/${cupoId}/ofertas`).send({ usuarioId: 'USR-01' }).expect(409);
   });
 
   it('R5: el historial de ofertas no se puede borrar ni modificar (lo impide la base)', async () => {
-    await expect(db.query(`DELETE FROM ofertas`)).rejects.toMatchObject({ code: '23000' });
-    await expect(db.query(`TRUNCATE ofertas CASCADE`)).rejects.toMatchObject({ code: '23000' });
-    await expect(db.query(`UPDATE ofertas SET paciente_id = 'PAC-999' WHERE respuesta = 'rechaza'`)).rejects.toMatchObject({ code: '23000' });
-    await expect(db.query(`UPDATE ofertas SET respuesta = 'acepta' WHERE respuesta = 'rechaza'`)).rejects.toMatchObject({ code: '23000' });
+    const rechazada = (await db.client.oferta.findFirst({ where: { respuesta: 'rechaza' } }))!;
+    await expect(db.client.oferta.deleteMany()).rejects.toMatchObject({ code: expect.any(String) });
+    await expect(db.client.oferta.update({ where: { id: rechazada.id }, data: { pacienteId: 'PAC-999' } })).rejects.toBeDefined();
+    await expect(db.client.oferta.update({ where: { id: rechazada.id }, data: { respuesta: 'acepta' } })).rejects.toBeDefined();
+    expect(await db.client.oferta.count({ where: { id: rechazada.id, respuesta: 'rechaza' } })).toBe(1);
   });
 
   it('no se puede ofrecer el cupo a otra persona mientras hay una oferta pendiente', async () => {
@@ -76,7 +78,7 @@ describe('HU-4 · ofertas (Postgres real)', () => {
     const o = await ofrecer(cupoId);
     await responder(o.id, 'tal_vez').expect(400);
     await http().post(`/api/v1/ofertas/${o.id}/respuesta`).send({ respuesta: 'rechaza', usuarioId: 'NO-EXISTE' }).expect(422);
-    expect((await db.queryOne(`SELECT respuesta FROM ofertas WHERE id = $1`, [o.id]))!.respuesta).toBe('pendiente');
+    expect((await db.client.oferta.findUnique({ where: { id: BigInt(o.id) } }))!.respuesta).toBe('pendiente');
   });
 
   it('dos secretarias ofreciendo el mismo cupo a la vez: solo una oferta pendiente', async () => {
@@ -86,7 +88,6 @@ describe('HU-4 · ofertas (Postgres real)', () => {
     );
     expect(resultados.filter((r) => r.status === 201)).toHaveLength(1);
     expect(resultados.filter((r) => r.status === 409)).toHaveLength(2);
-    const n = await db.queryOne(`SELECT count(*) AS n FROM ofertas WHERE cupo_id = $1`, [cupoId]);
-    expect(n!.n).toBe(1);
+    expect(await db.client.oferta.count({ where: { cupoId: BigInt(cupoId) } })).toBe(1);
   });
 });

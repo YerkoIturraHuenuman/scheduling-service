@@ -38,7 +38,7 @@ describe('HU-3 · a quién ofrecer el cupo (Postgres real)', () => {
   });
 
   it('R4: quien tiene otra cita a esa hora se salta (PAC-060 por CIT-0086) y aparece como omitido', async () => {
-    const cupo = await db.queryOne(`SELECT id FROM cupos WHERE cita_id = 'CIT-0088'`);
+    const cupo = await db.client.cupo.findUnique({ where: { citaId: 'CIT-0088' }, select: { id: true } });
     const { body } = await http().get(`/api/v1/cupos/${cupo!.id}/candidatos`).expect(200);
     expect(body.candidatos[0].pacienteId).toBe('PAC-061');
     expect(body.omitidos).toEqual(

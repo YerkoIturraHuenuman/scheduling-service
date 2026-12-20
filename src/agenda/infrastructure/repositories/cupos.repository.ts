@@ -25,9 +25,7 @@ export class CuposRepository extends CuposRepositoryPort {
   }
 
   async obtenerParaActualizar(cupoId: number): Promise<Cupo | null> {
-    // Bloquea la fila hasta el fin de la transacción: dos secretarias no recuperan el mismo cupo a la vez.
-    const bloqueado = await this.db.queryOne(`SELECT id FROM cupos WHERE id = $1 FOR UPDATE`, [cupoId]);
-    if (!bloqueado) return null;
+    // SERIALIZABLE: dos secretarias no recuperan el mismo cupo a la vez (la base aborta una y se repite).
     const fila = await this.db.client.cupo.findUnique({ where: { id: BigInt(cupoId) } });
     return fila ? mapear(fila) : null;
   }

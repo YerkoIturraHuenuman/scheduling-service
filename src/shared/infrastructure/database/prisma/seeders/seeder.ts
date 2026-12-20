@@ -1,10 +1,7 @@
-/** Acceso mínimo a SQL que necesitan los seeders (lo implementa la transacción de Prisma). */
-export interface SeedClient {
-  query(sql: string, params?: unknown[]): Promise<unknown>;
-}
+import type { Prisma } from '../generated/client';
 
-/** Un seeder carga un archivo de datos de forma idempotente (ON CONFLICT). */
+/** Un seeder carga un archivo de datos de forma idempotente (upsert por su llave natural). */
 export interface Seeder {
   name: string;
-  run(client: SeedClient): Promise<number>;
+  run(tx: Prisma.TransactionClient): Promise<number>;
 }

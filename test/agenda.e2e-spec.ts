@@ -28,35 +28,44 @@ describe('HU-1/HU-2 · agenda y estados (Postgres real)', () => {
   });
 
   it('CA4: una cita atendida no puede pasar a no_asistio (422)', async () => {
-    const { id } = (await db.queryOne(`SELECT id FROM citas WHERE estado = 'atendida' LIMIT 1`))!;
+    const { id } = (await db.client.cita.findFirst({ where: { estado: 'atendida' }, select: { id: true } }))!;
     const res = await http().patch(`/api/v1/citas/${id}/estado`).send({ estado: 'no_asistio', usuarioId: 'USR-01' }).expect(422);
     expect(res.body.code).toBe('TRANSICION_INVALIDA');
   });
 
   it('CA3 / R2: cancelar con más de 60 minutos libera cupo y la bitácora queda registrada', async () => {
-    const { id } = (await db.queryOne(
-      `SELECT id FROM citas WHERE estado = 'confirmada' AND inicio >= '2026-12-17' ORDER BY inicio LIMIT 1`,
-    ))!;
+    const { id } = (await db.client.cita.findFirst({
+      where: { estado: 'confirmada', inicio: { gte: new Date('2026-12-17T00:00:00Z') } },
+      orderBy: { inicio: 'asc' },
+      select: { id: true },
+    }))!;
     const res = await http().patch(`/api/v1/citas/${id}/estado`).send({ estado: 'cancelada', usuarioId: 'USR-01' }).expect(200);
     expect(res.body.cupoLiberado).toMatchObject({ citaId: id, estado: 'abierto' });
-    const t = await db.query(`SELECT desde, hacia, usuario_id FROM cita_transiciones WHERE cita_id = $1`, [id]);
-    expect(t).toEqual([{ desde: 'confirmada', hacia: 'cancelada', usuario_id: 'USR-01' }]);
+    const t = await db.client.citaTransicion.findMany({ where: { citaId: id }, select: { desde: true, hacia: true, usuarioId: true } });
+    expect(t).toEqual([{ desde: 'confirmada', hacia: 'cancelada', usuarioId: 'USR-01' }]);
   });
 
   it('un usuario inexistente se rechaza y la transacción no deja la cita a medias', async () => {
-    const { id } = (await db.queryOne(`SELECT id FROM citas WHERE estado = 'agendada' AND inicio >= '2026-12-17' LIMIT 1`))!;
+    const { id } = (await db.client.cita.findFirst({
+      where: { estado: 'agendada', inicio: { gte: new Date('2026-12-17T00:00:00Z') } },
+      select: { id: true },
+    }))!;
     await http().patch(`/api/v1/citas/${id}/estado`).send({ estado: 'confirmada', usuarioId: 'NO-EXISTE' }).expect(422);
-    expect((await db.queryOne(`SELECT estado FROM citas WHERE id = $1`, [id]))!.estado).toBe('agendada');
+    expect((await db.client.cita.findUnique({ where: { id } }))!.estado).toBe('agendada');
   });
 
   it('R6: dos citas no pueden ocupar el mismo box a la misma hora; las canceladas no bloquean', async () => {
-    const base = `INSERT INTO citas (centro_id, profesional_id, box, especialidad_codigo, tipo_consulta_codigo,
-                  paciente_id, tipo_identificador, inicio, duracion_min, estado)
-                  VALUES ('CEN-01','PROF-01','B1',3,1,$1,7,'2026-12-30 09:00',30,$2)`;
-    await db.query(base, ['PAC-900', 'agendada']);
-    await expect(db.query(base, ['PAC-901', 'agendada'])).rejects.toMatchObject({ code: '23P01' });
-    await db.query(`UPDATE citas SET estado = 'cancelada' WHERE paciente_id = 'PAC-900'`);
-    await expect(db.query(base, ['PAC-901', 'agendada'])).resolves.toBeDefined();
+    const nueva = (pacienteId: string) =>
+      db.client.cita.create({
+        data: {
+          centroId: 'CEN-01', profesionalId: 'PROF-01', box: 'B1', especialidadCodigo: 3, tipoConsultaCodigo: 1,
+          pacienteId, tipoIdentificador: 7, inicio: new Date('2026-12-30T09:00:00Z'), duracionMin: 30, estado: 'agendada',
+        },
+      });
+    await nueva('PAC-900');
+    await expect(nueva('PAC-901')).rejects.toMatchObject({ code: 'P2039' }); // EXCLUDE de la tabla (R6)
+    await db.client.cita.updateMany({ where: { pacienteId: 'PAC-900' }, data: { estado: 'cancelada' } });
+    await expect(nueva('PAC-901')).resolves.toBeDefined();
   });
 });
 

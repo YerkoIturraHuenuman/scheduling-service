@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { addDays, toLocalDate } from '@/shared/application/dto/local-time';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { HistorialAsistenciaPort } from '../../domain/ports/historial-asistencia.port';
 
@@ -15,24 +16,30 @@ export class HistorialAsistenciaRepository extends HistorialAsistenciaPort {
   ): Promise<Map<string, number>> {
     const resultado = new Map<string, number>();
     if (pacienteIds.length === 0) return resultado;
-    // UNION (sin ALL) deduplica el mismo día si aparece en el historial y en la agenda
-    const rows = await this.db.query(
-      `SELECT paciente_id, count(*) AS n
-         FROM (
-           SELECT paciente_id, fecha
-             FROM historial_asistencia
-            WHERE estado_final = 'no_asistio' AND paciente_id = ANY($1)
-              AND fecha BETWEEN $2::date AND $3::date
-           UNION
-           SELECT paciente_id, inicio::date
-             FROM citas
-            WHERE estado = 'no_asistio' AND paciente_id = ANY($1)
-              AND inicio >= $2::date AND inicio < ($3::date + 1)
-         ) dias
-        GROUP BY paciente_id`,
-      [pacienteIds, desde, hasta],
-    );
-    for (const r of rows) resultado.set(r.paciente_id, Number(r.n));
+    const inicio = new Date(`${desde}T00:00:00Z`);
+    const fin = new Date(`${hasta}T00:00:00Z`);
+
+    const [historial, agenda] = await Promise.all([
+      this.db.client.historialAsistencia.findMany({
+        where: { estadoFinal: 'no_asistio', pacienteId: { in: pacienteIds }, fecha: { gte: inicio, lte: fin } },
+        select: { pacienteId: true, fecha: true },
+      }),
+      this.db.client.cita.findMany({
+        where: { estado: 'no_asistio', pacienteId: { in: pacienteIds }, inicio: { gte: inicio, lt: addDays(fin, 1) } },
+        select: { pacienteId: true, inicio: true },
+      }),
+    ]);
+
+    // Un mismo día cuenta una sola vez aunque aparezca en el historial y en la agenda
+    const dias = new Map<string, Set<string>>();
+    for (const { pacienteId, fecha } of [
+      ...historial,
+      ...agenda.map((c) => ({ pacienteId: c.pacienteId, fecha: c.inicio })),
+    ]) {
+      if (!dias.has(pacienteId)) dias.set(pacienteId, new Set());
+      dias.get(pacienteId)!.add(toLocalDate(fecha));
+    }
+    for (const [pacienteId, fechas] of dias) resultado.set(pacienteId, fechas.size);
     return resultado;
   }
 }

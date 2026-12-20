@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { toSqlTimestamp } from '@/shared/application/dto/local-time';
+import { addDays } from '@/shared/application/dto/local-time';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
+import type { Prisma } from '@/shared/infrastructure/database/prisma/generated/client';
 import {
   ETIQUETA_MOTIVO, MotivoPerdida, OfertaHistorial, proporcion, ResumenPanel,
 } from '../../domain/entities/resumen-panel.entity';
 import { FiltroPanel, PanelQueryPort } from '../../domain/ports/panel-query.port';
 
-const horas = (minutos: unknown): number => Math.round((Number(minutos ?? 0) / 60) * 10) / 10;
+const horas = (minutos: number): number => Math.round((minutos / 60) * 10) / 10;
+
+/** Rango semiabierto [desde, hasta+1d) sobre la hora de inicio: usa los índices por centro e inicio. */
+const enPeriodo = (f: FiltroPanel): Prisma.DateTimeFilter => {
+  const desde = new Date(`${f.desde}T00:00:00Z`);
+  return { gte: desde, lt: addDays(new Date(`${f.hasta}T00:00:00Z`), 1) };
+};
 
 @Injectable()
 export class PanelQueryRepository extends PanelQueryPort {
@@ -15,98 +22,96 @@ export class PanelQueryRepository extends PanelQueryPort {
   }
 
   async resumen(f: FiltroPanel, ahora: Date): Promise<ResumenPanel> {
-    const params = [f.centroId, f.desde, f.hasta];
-    const conAhora = [...params, toSqlTimestamp(ahora)]; // solo la consulta de cupos usa $4
-    // rango semiabierto [desde, hasta+1d) sobre la hora de inicio: usa los índices por centro e inicio
-    const enPeriodo = (col: string) => `${col} >= $2::date AND ${col} < ($3::date + 1)`;
+    const c = this.db.client;
+    const periodo = enPeriodo(f);
+    const cuposDelPeriodo: Prisma.CupoWhereInput = { centroId: f.centroId, inicio: periodo };
+    const abiertoVencido: Prisma.CupoWhereInput = { ...cuposDelPeriodo, estado: 'abierto', inicio: { ...periodo, lte: ahora } };
 
-    const cupos = (await this.db.queryOne(
-      `SELECT count(*) AS liberados,
-              count(*) FILTER (WHERE cu.estado = 'recuperado') AS recuperados,
-              count(*) FILTER (WHERE cu.estado = 'abierto' AND cu.inicio >  $4) AS en_gestion,
-              count(*) FILTER (WHERE cu.estado = 'abierto' AND cu.inicio <= $4) AS perdidos,
-              count(*) FILTER (WHERE cu.estado = 'abierto' AND cu.inicio <= $4
-                                 AND NOT EXISTS (SELECT 1 FROM ofertas o WHERE o.cupo_id = cu.id)) AS perdidos_sin_ofertas
-         FROM cupos cu
-        WHERE cu.centro_id = $1 AND ${enPeriodo('cu.inicio')}`,
-      conAhora,
-    ))!;
+    const [liberados, recuperadosCupos, enGestion, perdidos, perdidosSinOfertas, ofertasPorRespuesta, minutosPorOrigen, perdidasPorCita] =
+      await Promise.all([
+        c.cupo.count({ where: cuposDelPeriodo }),
+        c.cupo.count({ where: { ...cuposDelPeriodo, estado: 'recuperado' } }),
+        c.cupo.count({ where: { ...cuposDelPeriodo, estado: 'abierto', inicio: { ...periodo, gt: ahora } } }),
+        c.cupo.count({ where: abiertoVencido }),
+        c.cupo.count({ where: { ...abiertoVencido, ofertas: { none: {} } } }),
+        c.oferta.groupBy({ by: ['respuesta'], where: { cupo: cuposDelPeriodo }, _count: { _all: true } }),
+        c.cita.groupBy({
+          by: ['origen', 'estado'],
+          where: { centroId: f.centroId, inicio: periodo },
+          _sum: { duracionMin: true },
+        }),
+        // Citas perdidas con lo necesario para clasificar el motivo (cupo liberado y última cancelación)
+        c.cita.findMany({
+          where: { centroId: f.centroId, origen: 'agenda', estado: { in: ['cancelada', 'no_asistio'] }, inicio: periodo },
+          select: {
+            estado: true,
+            duracionMin: true,
+            cupo: { select: { estado: true } },
+            transiciones: { where: { hacia: 'cancelada' }, select: { id: true }, take: 1 },
+          },
+        }),
+      ]);
 
-    const ofertas = (await this.db.queryOne(
-      `SELECT count(*) AS total,
-              count(*) FILTER (WHERE o.respuesta = 'acepta') AS aceptadas,
-              count(*) FILTER (WHERE o.respuesta = 'rechaza') AS rechazadas,
-              count(*) FILTER (WHERE o.respuesta = 'no_contesta') AS no_contestadas,
-              count(*) FILTER (WHERE o.respuesta = 'pendiente') AS pendientes
-         FROM ofertas o JOIN cupos cu ON cu.id = o.cupo_id
-        WHERE cu.centro_id = $1 AND ${enPeriodo('cu.inicio')}`,
-      params,
-    ))!;
+    const ofertasDe = (respuesta: string) => ofertasPorRespuesta.find((o) => o.respuesta === respuesta)?._count._all ?? 0;
+    const ofertasTotal = ofertasPorRespuesta.reduce((n, o) => n + o._count._all, 0);
+    const pendientes = ofertasDe('pendiente');
+    const aceptadas = ofertasDe('acepta');
 
-    const h = (await this.db.queryOne(
-      `SELECT coalesce(sum(duracion_min) FILTER (WHERE origen = 'agenda'), 0) AS agendados,
-              coalesce(sum(duracion_min) FILTER (WHERE origen = 'agenda' AND estado IN ('cancelada','no_asistio')), 0) AS perdidos,
-              coalesce(sum(duracion_min) FILTER (WHERE origen = 'cupo_recuperado' AND estado <> 'cancelada'), 0) AS recuperados
-         FROM citas c
-        WHERE c.centro_id = $1 AND ${enPeriodo('c.inicio')}`,
-      params,
-    ))!;
+    const minutos = (origen: string, estados?: string[]) =>
+      minutosPorOrigen
+        .filter((m) => m.origen === origen && (!estados || estados.includes(m.estado)))
+        .reduce((n, m) => n + (m._sum.duracionMin ?? 0), 0);
+    const agendados = minutos('agenda');
+    const perdidosMin = minutos('agenda', ['cancelada', 'no_asistio']);
+    const recuperadosMin = minutosPorOrigen
+      .filter((m) => m.origen === 'cupo_recuperado' && m.estado !== 'cancelada')
+      .reduce((n, m) => n + (m._sum.duracionMin ?? 0), 0);
 
-    const motivos = await this.db.query(
-      `SELECT CASE
-                WHEN c.estado = 'no_asistio'  THEN 'no_asistio'
-                WHEN cu.estado = 'recuperado' THEN 'cupo_recuperado'
-                WHEN cu.id IS NOT NULL        THEN 'cupo_liberado_no_recuperado'
-                WHEN t.en IS NULL             THEN 'cancelada_sin_dato_de_aviso'
-                ELSE 'cancelacion_tardia'
-              END AS motivo,
-              count(*) AS citas, sum(c.duracion_min) AS minutos
-         FROM citas c
-         LEFT JOIN cupos cu ON cu.cita_id = c.id
-         LEFT JOIN LATERAL (SELECT en FROM cita_transiciones t
-                             WHERE t.cita_id = c.id AND t.hacia = 'cancelada'
-                             ORDER BY en DESC LIMIT 1) t ON true
-        WHERE c.centro_id = $1 AND c.origen = 'agenda' AND c.estado IN ('cancelada','no_asistio')
-          AND ${enPeriodo('c.inicio')}
-        GROUP BY 1
-        ORDER BY minutos DESC`,
-      params,
-    );
+    const motivos = new Map<MotivoPerdida, { citas: number; minutos: number }>();
+    for (const cita of perdidasPorCita) {
+      const motivo: MotivoPerdida =
+        cita.estado === 'no_asistio'
+          ? 'no_asistio'
+          : cita.cupo?.estado === 'recuperado'
+            ? 'cupo_recuperado'
+            : cita.cupo
+              ? 'cupo_liberado_no_recuperado'
+              : cita.transiciones.length === 0
+                ? 'cancelada_sin_dato_de_aviso'
+                : 'cancelacion_tardia';
+      const acumulado = motivos.get(motivo) ?? { citas: 0, minutos: 0 };
+      motivos.set(motivo, { citas: acumulado.citas + 1, minutos: acumulado.minutos + cita.duracionMin });
+    }
 
-    const agendados = Number(h.agendados);
-    const perdidos = Number(h.perdidos);
-    const recuperados = Number(h.recuperados);
+    const netos = Math.max(perdidosMin - recuperadosMin, 0);
     return {
       cupos: {
-        liberados: Number(cupos.liberados),
-        recuperados: Number(cupos.recuperados),
-        enGestion: Number(cupos.en_gestion),
-        perdidos: Number(cupos.perdidos),
-        perdidosSinOfertas: Number(cupos.perdidos_sin_ofertas),
-        tasaRecuperacion: proporcion(Number(cupos.recuperados), Number(cupos.liberados)),
+        liberados,
+        recuperados: recuperadosCupos,
+        enGestion,
+        perdidos,
+        perdidosSinOfertas,
+        tasaRecuperacion: proporcion(recuperadosCupos, liberados),
       },
       ofertas: {
-        total: Number(ofertas.total),
-        aceptadas: Number(ofertas.aceptadas),
-        rechazadas: Number(ofertas.rechazadas),
-        noContestadas: Number(ofertas.no_contestadas),
-        pendientes: Number(ofertas.pendientes),
-        tasaAceptacion: proporcion(Number(ofertas.aceptadas), Number(ofertas.total) - Number(ofertas.pendientes)),
+        total: ofertasTotal,
+        aceptadas,
+        rechazadas: ofertasDe('rechaza'),
+        noContestadas: ofertasDe('no_contesta'),
+        pendientes,
+        tasaAceptacion: proporcion(aceptadas, ofertasTotal - pendientes),
       },
       horas: {
         agendadas: horas(agendados),
-        perdidas: horas(perdidos),
-        recuperadas: horas(recuperados),
-        perdidasNetas: horas(Math.max(perdidos - recuperados, 0)),
-        porcentajePerdidas: proporcion(perdidos, agendados),
-        porcentajePerdidasNetas: proporcion(Math.max(perdidos - recuperados, 0), agendados),
+        perdidas: horas(perdidosMin),
+        recuperadas: horas(recuperadosMin),
+        perdidasNetas: horas(netos),
+        porcentajePerdidas: proporcion(perdidosMin, agendados),
+        porcentajePerdidasNetas: proporcion(netos, agendados),
       },
-      perdidasPorMotivo: motivos.map((m) => ({
-        motivo: m.motivo as MotivoPerdida,
-        etiqueta: ETIQUETA_MOTIVO[m.motivo as MotivoPerdida],
-        citas: Number(m.citas),
-        horas: horas(m.minutos),
-      })),
+      perdidasPorMotivo: [...motivos.entries()]
+        .sort((a, b) => b[1].minutos - a[1].minutos)
+        .map(([motivo, v]) => ({ motivo, etiqueta: ETIQUETA_MOTIVO[motivo], citas: v.citas, horas: horas(v.minutos) })),
     };
   }
 
@@ -115,49 +120,44 @@ export class PanelQueryRepository extends PanelQueryPort {
     limite: number,
     desplazamiento: number,
   ): Promise<{ items: OfertaHistorial[]; total: number }> {
-    const params: unknown[] = [f.centroId, f.desde, f.hasta];
-    let porRespuesta = '';
-    if (f.respuesta) {
-      params.push(f.respuesta);
-      porRespuesta = `AND o.respuesta = $4`;
-    }
-    const donde = `cu.centro_id = $1 AND cu.inicio >= $2::date AND cu.inicio < ($3::date + 1) ${porRespuesta}`;
-
-    const rows = await this.db.query(
-      `SELECT o.id, o.cupo_id, o.orden, o.paciente_id, o.respuesta, o.motivo, o.ofrecida_en,
-              o.ofrecida_por, u1.nombre AS ofrecida_por_nombre,
-              o.respondida_en, o.respondida_por, u2.nombre AS respondida_por_nombre,
-              cu.inicio AS cupo_inicio, cu.box, p.nombre AS profesional, e.nombre AS especialidad
-         FROM ofertas o
-         JOIN cupos cu ON cu.id = o.cupo_id
-         JOIN profesionales p ON p.id = cu.profesional_id
-         JOIN especialidades e ON e.codigo = cu.especialidad_codigo
-         JOIN usuarios u1 ON u1.id = o.ofrecida_por
-         LEFT JOIN usuarios u2 ON u2.id = o.respondida_por
-        WHERE ${donde}
-        ORDER BY o.ofrecida_en DESC, o.id DESC
-        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-      [...params, limite, desplazamiento],
-    );
-    const total = await this.db.queryOne(
-      `SELECT count(*) AS n FROM ofertas o JOIN cupos cu ON cu.id = o.cupo_id WHERE ${donde}`,
-      params,
-    );
+    const where: Prisma.OfertaWhereInput = {
+      cupo: { centroId: f.centroId, inicio: enPeriodo(f) },
+      ...(f.respuesta && { respuesta: f.respuesta }),
+    };
+    const [filas, total] = await Promise.all([
+      this.db.client.oferta.findMany({
+        where,
+        include: {
+          cupo: { include: { profesional: { select: { nombre: true } }, especialidad: { select: { nombre: true } } } },
+          ofrecidaPorUsuario: { select: { nombre: true } },
+          respondidaPorUsuario: { select: { nombre: true } },
+        },
+        orderBy: [{ ofrecidaEn: 'desc' }, { id: 'desc' }],
+        take: limite,
+        skip: desplazamiento,
+      }),
+      this.db.client.oferta.count({ where }),
+    ]);
 
     return {
-      total: Number(total!.n),
-      items: rows.map((r) => ({
-        id: r.id,
-        cupoId: r.cupo_id,
-        orden: r.orden,
-        pacienteId: r.paciente_id,
-        respuesta: r.respuesta,
-        motivo: r.motivo,
-        ofrecidaEn: r.ofrecida_en,
-        ofrecidaPor: { id: r.ofrecida_por, nombre: r.ofrecida_por_nombre },
-        respondidaEn: r.respondida_en,
-        respondidaPor: r.respondida_por ? { id: r.respondida_por, nombre: r.respondida_por_nombre } : null,
-        cupo: { inicio: r.cupo_inicio, box: r.box, profesional: r.profesional, especialidad: r.especialidad },
+      total,
+      items: filas.map((o) => ({
+        id: Number(o.id),
+        cupoId: Number(o.cupoId),
+        orden: o.orden,
+        pacienteId: o.pacienteId,
+        respuesta: o.respuesta as OfertaHistorial['respuesta'],
+        motivo: o.motivo,
+        ofrecidaEn: o.ofrecidaEn,
+        ofrecidaPor: { id: o.ofrecidaPor, nombre: o.ofrecidaPorUsuario.nombre },
+        respondidaEn: o.respondidaEn,
+        respondidaPor: o.respondidaPor ? { id: o.respondidaPor, nombre: o.respondidaPorUsuario!.nombre } : null,
+        cupo: {
+          inicio: o.cupo.inicio,
+          box: o.cupo.box,
+          profesional: o.cupo.profesional.nombre,
+          especialidad: o.cupo.especialidad.nombre,
+        },
       })),
     };
   }
