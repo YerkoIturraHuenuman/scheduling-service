@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { toSqlTimestamp } from '@/shared/application/dto/local-time';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import {
   ETIQUETA_MOTIVO, MotivoPerdida, OfertaHistorial, proporcion, ResumenPanel,
 } from '../../domain/entities/resumen-panel.entity';

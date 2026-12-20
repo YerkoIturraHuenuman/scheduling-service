@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { ordenarListaEspera } from '@/lista-espera/domain/entities/entrada-lista-espera';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { createTestApp } from './support/test-app';
 
 describe('HU-3 · a quién ofrecer el cupo (Postgres real)', () => {

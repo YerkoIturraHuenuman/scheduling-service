@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { CitaDelDia } from '../../domain/entities/cita-del-dia.entity';
 import { AgendaQueryPort } from '../../domain/ports/agenda-query.port';
 

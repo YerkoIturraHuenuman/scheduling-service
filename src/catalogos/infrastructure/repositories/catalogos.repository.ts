@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { Centro } from '../../domain/entities/centro.entity';
 import { Especialidad } from '../../domain/entities/especialidad.entity';
 import { CatalogosRepositoryPort } from '../../domain/ports/catalogos-repository.port';

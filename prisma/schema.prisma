@@ -1,0 +1,176 @@
+// Modelo de lectura/escritura del cliente de Prisma.
+//
+// El esquema real lo definen las migraciones SQL de `prisma/migrations`: ahí viven las reglas que Prisma no
+// modela (EXCLUDE de R6, triggers de R5, CHECK, columnas generadas, índices parciales). Este archivo describe
+// las tablas tal como las usa el código; las consultas con joins o bloqueos van como SQL enlazado (DbService).
+// Los campos `timestamp` son hora de pared del centro, sin zona: se leen con los campos UTC del Date.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/shared/infrastructure/database/prisma/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Region {
+  codigo Int    @id @db.SmallInt
+  nombre String
+
+  @@map("regiones")
+}
+
+model Comuna {
+  codigo Int    @id
+  nombre String
+
+  @@map("comunas")
+}
+
+model Centro {
+  id           String @id
+  nombre       String
+  codigoDeis   String @unique @map("codigo_deis")
+  regionCodigo Int    @map("region_codigo") @db.SmallInt
+  comunaCodigo Int    @map("comuna_codigo")
+
+  @@map("centros")
+}
+
+model Especialidad {
+  codigo Int    @id @db.SmallInt
+  nombre String
+
+  @@map("especialidades")
+}
+
+model ConsultaClinica {
+  codigo Int    @id @db.SmallInt
+  nombre String
+
+  @@map("consultas_clinicas")
+}
+
+model TipoIdentificador {
+  codigo Int    @id @db.SmallInt
+  nombre String
+
+  @@map("tipos_identificador")
+}
+
+model Usuario {
+  id       String  @id
+  nombre   String
+  rol      String
+  centroId String  @map("centro_id")
+  activo   Boolean @default(true)
+
+  @@map("usuarios")
+}
+
+model Profesional {
+  id                 String @id
+  nombre             String
+  centroId           String @map("centro_id")
+  especialidadCodigo Int    @map("especialidad_codigo") @db.SmallInt
+  boxHabitual        String @map("box_habitual")
+
+  @@map("profesionales")
+}
+
+model Cita {
+  id                 String   @id @default(dbgenerated("('CIT-'::text || lpad((nextval('citas_seq'::regclass))::text, 4, '0'::text))"))
+  centroId           String   @map("centro_id")
+  profesionalId      String   @map("profesional_id")
+  box                String
+  especialidadCodigo Int      @map("especialidad_codigo") @db.SmallInt
+  tipoConsultaCodigo Int      @map("tipo_consulta_codigo") @db.SmallInt
+  pacienteId         String   @map("paciente_id")
+  tipoIdentificador  Int      @map("tipo_identificador") @db.SmallInt
+  inicio             DateTime @db.Timestamp(6)
+  duracionMin        Int      @map("duracion_min") @db.SmallInt
+  /// Columna generada: inicio + duracion_min. Solo lectura.
+  fin                DateTime? @default(dbgenerated("(inicio + ((duracion_min)::double precision * '00:01:00'::interval))")) @db.Timestamp(6)
+  estado             String
+  origen             String   @default("agenda")
+  creadaEn           DateTime @default(dbgenerated("(now() AT TIME ZONE 'America/Santiago'::text)")) @map("creada_en") @db.Timestamp(6)
+  actualizadaEn      DateTime @default(dbgenerated("(now() AT TIME ZONE 'America/Santiago'::text)")) @map("actualizada_en") @db.Timestamp(6)
+
+  @@map("citas")
+}
+
+model CitaTransicion {
+  id        BigInt   @id @default(autoincrement())
+  citaId    String   @map("cita_id")
+  desde     String
+  hacia     String
+  usuarioId String   @map("usuario_id")
+  en        DateTime @db.Timestamp(6)
+
+  @@map("cita_transiciones")
+}
+
+model Cupo {
+  id                 BigInt    @id @default(autoincrement())
+  citaId             String    @unique @map("cita_id")
+  centroId           String    @map("centro_id")
+  profesionalId      String    @map("profesional_id")
+  box                String
+  especialidadCodigo Int       @map("especialidad_codigo") @db.SmallInt
+  inicio             DateTime  @db.Timestamp(6)
+  fin                DateTime  @db.Timestamp(6)
+  estado             String    @default("abierto")
+  liberadoEn         DateTime  @map("liberado_en") @db.Timestamp(6)
+  liberadoPor        String    @map("liberado_por")
+  recuperadoEn       DateTime? @map("recuperado_en") @db.Timestamp(6)
+  citaRecuperadaId   String?   @map("cita_recuperada_id")
+
+  @@map("cupos")
+}
+
+model HistorialAsistencia {
+  id          BigInt   @id @default(autoincrement())
+  pacienteId  String   @map("paciente_id")
+  fecha       DateTime @db.Date
+  estadoFinal String   @map("estado_final")
+
+  @@unique([pacienteId, fecha, estadoFinal])
+  @@map("historial_asistencia")
+}
+
+model ListaEspera {
+  id                 BigInt   @id @default(autoincrement())
+  pacienteId         String   @map("paciente_id")
+  tipoIdentificador  Int      @map("tipo_identificador") @db.SmallInt
+  especialidadCodigo Int      @map("especialidad_codigo") @db.SmallInt
+  centroId           String   @map("centro_id")
+  prioridad          String
+  /// Columna generada: Alta=1, Media=2, Baja=3. Solo lectura (R3 se ordena en la base con ella).
+  prioridadRank      Int?     @default(dbgenerated("CASE prioridad WHEN 'Alta'::text THEN 1 WHEN 'Media'::text THEN 2 ELSE 3 END")) @map("prioridad_rank") @db.SmallInt
+  fechaIngreso       DateTime @map("fecha_ingreso") @db.Date
+  estado             String   @default("activa")
+
+  @@unique([pacienteId, especialidadCodigo, centroId])
+  @@map("lista_espera")
+}
+
+/// R5: las ofertas no se borran y la respuesta se registra una sola vez (triggers en la migración).
+model Oferta {
+  id             BigInt    @id @default(autoincrement())
+  cupoId         BigInt    @map("cupo_id")
+  pacienteId     String    @map("paciente_id")
+  listaEsperaId  BigInt    @map("lista_espera_id")
+  orden          Int       @db.SmallInt
+  motivo         String
+  respuesta      String    @default("pendiente")
+  ofrecidaEn     DateTime  @map("ofrecida_en") @db.Timestamp(6)
+  ofrecidaPor    String    @map("ofrecida_por")
+  respondidaEn   DateTime? @map("respondida_en") @db.Timestamp(6)
+  respondidaPor  String?   @map("respondida_por")
+
+  @@unique([cupoId, pacienteId])
+  @@unique([cupoId, orden])
+  @@map("ofertas")
+}

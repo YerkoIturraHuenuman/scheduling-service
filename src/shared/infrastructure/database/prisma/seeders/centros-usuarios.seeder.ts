@@ -1,12 +1,11 @@
-import { EntityManager } from 'typeorm';
 import { readCsv, readJson } from './csv';
-import { Seeder } from './seeder';
+import { SeedClient, Seeder } from './seeder';
 
 export const centrosUsuariosSeeder: Seeder = {
   name: 'centros-usuarios',
-  async run(manager: EntityManager): Promise<number> {
+  async run(client: SeedClient): Promise<number> {
     const centros = readCsv('centros.csv');
-    await manager.query(
+    await client.query(
       `INSERT INTO centros (id, nombre, codigo_deis, region_codigo, comuna_codigo)
        SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::int[])
        ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, codigo_deis = EXCLUDED.codigo_deis,
@@ -23,7 +22,7 @@ export const centrosUsuariosSeeder: Seeder = {
     const usuarios = readJson<Array<{ id: string; nombre: string; rol: string; centro_id: string }>>(
       'extras/usuarios.json',
     );
-    await manager.query(
+    await client.query(
       `INSERT INTO usuarios (id, nombre, rol, centro_id)
        SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[])
        ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, rol = EXCLUDED.rol, centro_id = EXCLUDED.centro_id`,

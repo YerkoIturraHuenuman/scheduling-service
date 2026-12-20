@@ -1,13 +1,12 @@
-import { EntityManager } from 'typeorm';
 import { readCsv } from './csv';
-import { Seeder } from './seeder';
+import { SeedClient, Seeder } from './seeder';
 
 /** agenda.csv -> citas. Todas las citas del paquete son del centro CEN-01 (LEEME.txt). */
 export const agendaSeeder: Seeder = {
   name: 'agenda',
-  async run(manager: EntityManager): Promise<number> {
+  async run(client: SeedClient): Promise<number> {
     const filas = readCsv('agenda.csv');
-    await manager.query(
+    await client.query(
       `INSERT INTO citas (id, centro_id, profesional_id, box, especialidad_codigo, tipo_consulta_codigo,
                           paciente_id, tipo_identificador, inicio, duracion_min, estado)
        SELECT id, 'CEN-01', prof, box, esp, tipo, pac, tid, inicio::timestamp, dur, estado
