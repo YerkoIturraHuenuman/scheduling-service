@@ -1,20 +1,22 @@
 import { readCsv } from './csv';
-import { SeedClient, Seeder } from './seeder';
+import { Seeder } from './seeder';
 
 /**
  * historial_asistencia.csv. El archivo trae una fila exacta repetida (PAC-206, 2026-11-02, asistio):
- * la restricción UNIQUE y ON CONFLICT DO NOTHING la descartan.
+ * la restricción UNIQUE y skipDuplicates (ON CONFLICT DO NOTHING) la descartan.
  */
 export const historialSeeder: Seeder = {
   name: 'historial-asistencia',
-  async run(client: SeedClient): Promise<number> {
+  async run(tx) {
     const filas = readCsv('historial_asistencia.csv');
-    await client.query(
-      `INSERT INTO historial_asistencia (paciente_id, fecha, estado_final)
-       SELECT * FROM unnest($1::text[], $2::date[], $3::text[])
-       ON CONFLICT (paciente_id, fecha, estado_final) DO NOTHING`,
-      [filas.map((f) => f.paciente_id), filas.map((f) => f.fecha), filas.map((f) => f.estado_final)],
-    );
+    await tx.historialAsistencia.createMany({
+      data: filas.map((f) => ({
+        pacienteId: f.paciente_id,
+        fecha: new Date(`${f.fecha}T00:00:00Z`),
+        estadoFinal: f.estado_final,
+      })),
+      skipDuplicates: true,
+    });
     return filas.length;
   },
 };

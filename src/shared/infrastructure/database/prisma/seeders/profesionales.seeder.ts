@@ -1,10 +1,10 @@
 import { readCsv, readJson } from './csv';
-import { SeedClient, Seeder } from './seeder';
+import { Seeder } from './seeder';
 
 /** Los profesionales se derivan de agenda.csv (id, box y especialidad). Todas las citas son del centro CEN-01 (ver LEEME.txt). */
 export const profesionalesSeeder: Seeder = {
   name: 'profesionales',
-  async run(client: SeedClient): Promise<number> {
+  async run(tx) {
     const nombres = new Map(
       readJson<Array<{ id: string; nombre: string }>>('extras/profesionales.json').map((p) => [p.id, p.nombre]),
     );
@@ -12,20 +12,10 @@ export const profesionalesSeeder: Seeder = {
     for (const c of readCsv('agenda.csv')) {
       unicos.set(c.profesional_id, { box: c.box, esp: Number(c.especialidad_codigo) });
     }
-    const ids = [...unicos.keys()];
-    await client.query(
-      `INSERT INTO profesionales (id, nombre, centro_id, especialidad_codigo, box_habitual)
-       SELECT id, nombre, 'CEN-01', esp, box
-         FROM unnest($1::text[], $2::text[], $3::int[], $4::text[]) AS t(id, nombre, esp, box)
-       ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, especialidad_codigo = EXCLUDED.especialidad_codigo,
-         box_habitual = EXCLUDED.box_habitual`,
-      [
-        ids,
-        ids.map((id) => nombres.get(id) ?? id),
-        ids.map((id) => unicos.get(id)!.esp),
-        ids.map((id) => unicos.get(id)!.box),
-      ],
-    );
-    return ids.length;
+    for (const [id, { box, esp }] of unicos) {
+      const datos = { nombre: nombres.get(id) ?? id, especialidadCodigo: esp, boxHabitual: box };
+      await tx.profesional.upsert({ where: { id }, create: { id, centroId: 'CEN-01', ...datos }, update: datos });
+    }
+    return unicos.size;
   },
 };

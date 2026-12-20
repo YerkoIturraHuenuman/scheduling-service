@@ -11,9 +11,7 @@ export class CitasRepository extends CitasRepositoryPort {
   }
 
   async obtenerParaActualizar(citaId: string): Promise<Cita | null> {
-    // Bloquea la fila hasta el fin de la transacción: dos cambios de estado sobre la misma cita se ordenan.
-    const bloqueada = await this.db.queryOne(`SELECT id FROM citas WHERE id = $1 FOR UPDATE`, [citaId]);
-    if (!bloqueada) return null;
+    // La unidad de trabajo es SERIALIZABLE: si otro cambio toca la misma cita, la base aborta uno y se repite.
     const c = await this.db.client.cita.findUnique({ where: { id: citaId } });
     return c
       ? new Cita(c.id, c.centroId, c.profesionalId, c.box, c.especialidadCodigo, c.pacienteId, c.inicio, c.duracionMin, c.estado as EstadoCita)

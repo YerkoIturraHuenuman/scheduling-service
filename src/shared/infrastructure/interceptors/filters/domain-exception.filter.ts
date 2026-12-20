@@ -54,6 +54,14 @@ export class DomainExceptionFilter implements ExceptionFilter {
       });
       return;
     }
+    if (pg?.code === '40001' || pg?.code === '40P01') {
+      res.status(HttpStatus.CONFLICT).json({
+        statusCode: 409,
+        code: 'CONFLICTO_DE_CONCURRENCIA',
+        message: 'Otra operación modificó lo mismo al mismo tiempo. Vuelve a intentarlo.',
+      });
+      return;
+    }
     if (pg?.code === '23000') {
       res.status(HttpStatus.CONFLICT).json({
         statusCode: 409,

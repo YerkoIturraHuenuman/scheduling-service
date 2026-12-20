@@ -9,7 +9,7 @@ export interface ErrorPostgres {
 }
 
 const SQLSTATE = /^[0-9A-Z]{5}$/;
-const PRISMA_A_SQLSTATE: Record<string, string> = { P2002: '23505', P2003: '23503' };
+const PRISMA_A_SQLSTATE: Record<string, string> = { P2002: '23505', P2003: '23503', P2034: '40001' };
 
 function buscarSqlstate(valor: unknown, profundidad = 0): string | undefined {
   if (!valor || typeof valor !== 'object' || profundidad > 5) return undefined;

@@ -23,9 +23,8 @@ export const SEEDERS: Seeder[] = [
 export async function seedAll(prisma: PrismaClient, log: (msg: string) => void = console.log): Promise<void> {
   await prisma.$transaction(
     async (tx) => {
-      const client = { query: (sql: string, params: unknown[] = []) => tx.$executeRawUnsafe(sql, ...params) };
       for (const seeder of SEEDERS) {
-        const n = await seeder.run(client);
+        const n = await seeder.run(tx);
         log(`seed ${seeder.name}: ${n} filas`);
       }
     },

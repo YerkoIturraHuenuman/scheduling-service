@@ -1,27 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
+import { Prisma } from '@/shared/infrastructure/database/prisma/generated/client';
 import { NuevaOferta, Oferta, RespuestaRegistrable } from '../../domain/entities/oferta.entity';
 import { OfertasRepositoryPort } from '../../domain/ports/ofertas-repository.port';
 
-const SELECT = `
-  SELECT o.id, o.cupo_id, o.paciente_id, le.tipo_identificador, o.lista_espera_id, o.orden, o.motivo,
-         o.respuesta, o.ofrecida_en, o.ofrecida_por, o.respondida_en, o.respondida_por
-    FROM ofertas o
-    JOIN lista_espera le ON le.id = o.lista_espera_id`;
+const INCLUIR = { listaEspera: { select: { tipoIdentificador: true } } } satisfies Prisma.OfertaInclude;
 
-const mapear = (r: Record<string, any>): Oferta => ({
-  id: r.id,
-  cupoId: r.cupo_id,
-  pacienteId: r.paciente_id,
-  tipoIdentificador: r.tipo_identificador,
-  listaEsperaId: r.lista_espera_id,
-  orden: r.orden,
-  motivo: r.motivo,
-  respuesta: r.respuesta,
-  ofrecidaEn: r.ofrecida_en,
-  ofrecidaPor: r.ofrecida_por,
-  respondidaEn: r.respondida_en,
-  respondidaPor: r.respondida_por,
+const mapear = (o: Prisma.OfertaGetPayload<{ include: typeof INCLUIR }>): Oferta => ({
+  id: Number(o.id),
+  cupoId: Number(o.cupoId),
+  pacienteId: o.pacienteId,
+  tipoIdentificador: o.listaEspera.tipoIdentificador,
+  listaEsperaId: Number(o.listaEsperaId),
+  orden: o.orden,
+  motivo: o.motivo,
+  respuesta: o.respuesta as Oferta['respuesta'],
+  ofrecidaEn: o.ofrecidaEn,
+  ofrecidaPor: o.ofrecidaPor,
+  respondidaEn: o.respondidaEn,
+  respondidaPor: o.respondidaPor,
 });
 
 @Injectable()
@@ -41,18 +38,18 @@ export class OfertasRepository extends OfertasRepositoryPort {
         ofrecidaEn,
         ofrecidaPor,
       },
-      select: { id: true },
+      include: INCLUIR,
     });
-    return (await this.obtener(Number(creada.id)))!;
+    return mapear(creada);
   }
 
   async obtener(ofertaId: number): Promise<Oferta | null> {
-    const r = await this.db.queryOne(`${SELECT} WHERE o.id = $1`, [ofertaId]);
-    return r ? mapear(r) : null;
+    const fila = await this.db.client.oferta.findUnique({ where: { id: BigInt(ofertaId) }, include: INCLUIR });
+    return fila ? mapear(fila) : null;
   }
 
   async obtenerParaActualizar(ofertaId: number): Promise<Oferta | null> {
-    await this.db.query(`SELECT id FROM ofertas WHERE id = $1 FOR UPDATE`, [ofertaId]);
+    // SERIALIZABLE: dos respuestas simultáneas a la misma oferta no pasan a la vez (se repite la perdedora)
     return this.obtener(ofertaId);
   }
 
@@ -66,13 +63,20 @@ export class OfertasRepository extends OfertasRepositoryPort {
   }
 
   async listarPorCupo(cupoId: number): Promise<Oferta[]> {
-    const rows = await this.db.query(`${SELECT} WHERE o.cupo_id = $1 ORDER BY o.orden`, [cupoId]);
-    return rows.map(mapear);
+    const filas = await this.db.client.oferta.findMany({
+      where: { cupoId: BigInt(cupoId) },
+      include: INCLUIR,
+      orderBy: { orden: 'asc' },
+    });
+    return filas.map(mapear);
   }
 
   async obtenerPendienteDeCupo(cupoId: number): Promise<Oferta | null> {
-    const r = await this.db.queryOne(`${SELECT} WHERE o.cupo_id = $1 AND o.respuesta = 'pendiente'`, [cupoId]);
-    return r ? mapear(r) : null;
+    const fila = await this.db.client.oferta.findFirst({
+      where: { cupoId: BigInt(cupoId), respuesta: 'pendiente' },
+      include: INCLUIR,
+    });
+    return fila ? mapear(fila) : null;
   }
 
   async pacientesYaOfrecidos(cupoId: number): Promise<string[]> {
