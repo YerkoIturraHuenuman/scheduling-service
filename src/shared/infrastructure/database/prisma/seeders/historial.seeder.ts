@@ -1,6 +1,5 @@
-import { EntityManager } from 'typeorm';
 import { readCsv } from './csv';
-import { Seeder } from './seeder';
+import { SeedClient, Seeder } from './seeder';
 
 /**
  * historial_asistencia.csv. El archivo trae una fila exacta repetida (PAC-206, 2026-11-02, asistio):
@@ -8,9 +7,9 @@ import { Seeder } from './seeder';
  */
 export const historialSeeder: Seeder = {
   name: 'historial-asistencia',
-  async run(manager: EntityManager): Promise<number> {
+  async run(client: SeedClient): Promise<number> {
     const filas = readCsv('historial_asistencia.csv');
-    await manager.query(
+    await client.query(
       `INSERT INTO historial_asistencia (paciente_id, fecha, estado_final)
        SELECT * FROM unnest($1::text[], $2::date[], $3::text[])
        ON CONFLICT (paciente_id, fecha, estado_final) DO NOTHING`,

@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { createTestApp } from './support/test-app';
 
 describe('HU-1/HU-2 · agenda y estados (Postgres real)', () => {

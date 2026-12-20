@@ -1,3 +1,4 @@
+import { errorDePostgres } from '@/shared/infrastructure/database/prisma/errores-bd';
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Response } from 'express';
 
@@ -43,7 +44,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     }
 
     // Violaciones de restricciones de Postgres que el dominio no anticipó
-    const pg = exception as { code?: string; constraint?: string };
+    const pg = errorDePostgres(exception);
     if (pg?.code === '23P01' || pg?.code === '23505') {
       res.status(HttpStatus.CONFLICT).json({
         statusCode: 409,

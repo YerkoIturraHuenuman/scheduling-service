@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { HistorialAsistenciaPort } from '../../domain/ports/historial-asistencia.port';
 
 @Injectable()

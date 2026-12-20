@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { toSqlTimestamp } from '@/shared/application/dto/local-time';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { EntradaListaEspera } from '../../domain/entities/entrada-lista-espera';
 import { CriterioCandidatos, ListaEsperaRepositoryPort } from '../../domain/ports/lista-espera-repository.port';
 
 const COLUMNAS = `le.id, le.paciente_id, le.tipo_identificador, le.especialidad_codigo, le.centro_id,
-                  le.prioridad, le.fecha_ingreso`;
+                  le.prioridad, le.fecha_ingreso::text AS fecha_ingreso`;
 
 /** Mismo criterio de orden que `compararPorPrioridadClinica`, apoyado en lista_espera_orden_idx. */
 const ORDEN = `ORDER BY le.prioridad_rank, le.fecha_ingreso, le.paciente_id`;

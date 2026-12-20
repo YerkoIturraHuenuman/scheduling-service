@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '@/shared/infrastructure/database/typeorm/db.service';
+import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { CupoParaOferta } from '../../domain/entities/cupo-para-oferta.entity';
 import { CuposLecturaPort } from '../../domain/ports/cupos-lectura.port';
 

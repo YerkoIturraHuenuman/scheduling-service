@@ -17,7 +17,7 @@ Requisitos: Node 24+, pnpm, Docker.
 pnpm install
 cp .env.example .env
 docker compose up -d postgres      # Postgres 17
-pnpm migration:run                 # crea el esquema
+pnpm migration:run                 # prisma migrate deploy: crea el esquema
 pnpm seed                          # carga los CSV del paquete de datos (data/)
 pnpm start:dev                     # http://localhost:3001  ·  docs: /docs
 ```
@@ -61,7 +61,7 @@ Cada historia vive en su rama (`feature/hu-N-...`); `test/integracion-local` las
 
 Monolito modular por servicio, con capas hexagonales dentro de cada módulo (`domain` → `application` → `infrastructure`). Los módulos no importan carpetas internas de otros: se hablan por casos de uso exportados y puertos (`ofertas` usa `lista-espera` y `agenda` así). El dominio no depende de Nest ni de la base de datos.
 
-Producción: configuración validada al arrancar (zod), esquema solo por migraciones (`synchronize` apagado), transacciones con bloqueo de filas, logs estructurados (pino) con id de petición, helmet, CORS por lista, límite de peticiones, health `live`/`ready`, Dockerfile multi-etapa sin root, SQL parametrizado, CI.
+Producción: configuración validada al arrancar (zod), esquema solo por migraciones de Prisma (`prisma migrate deploy`, nunca `db push`), transacciones con bloqueo de filas, logs estructurados (pino) con id de petición, helmet, CORS por lista, límite de peticiones, health `live`/`ready`, Dockerfile multi-etapa sin root, SQL parametrizado, CI.
 
 ## Decisiones
 
@@ -74,7 +74,9 @@ Producción: configuración validada al arrancar (zod), esquema solo por migraci
 - **R7**: cuenta días distintos con no_asistio entre `referencia − 90 días` y `referencia`, uniendo el historial importado y las citas de la agenda marcadas no_asistio. El riesgo se mide siempre desde la fecha de referencia, aunque se consulte otro día.
 - **Datos**: todas las citas se asignan al centro `CEN-01` (`LEEME.txt`). El historial trae una fila exacta repetida (PAC-206, 2026-11-02): se descarta con `UNIQUE`.
 - **Catálogos N°231**: se cargan las listas oficiales completas (especialidad, consulta clínica, tipo de identificador, región, comuna) y las tablas referencian esos códigos.
-- **SQL explícito sobre TypeORM**: TypeORM se usa para conexión y migraciones; las consultas son SQL parametrizado para controlar índices y orden.
+- **Prisma + SQL explícito donde importa**: Prisma Client resuelve las lecturas y escrituras simples (citas, cupos, ofertas, usuarios). Lo que Prisma no expresa va como SQL enlazado por `DbService.query`: joins con agregados, funciones de ventana, `FOR UPDATE` y el ordenamiento de R3 apoyado en su índice parcial.
+- **Las reglas viven en la base**: R6 (EXCLUDE), R5 (triggers), los CHECK, la columna generada `prioridad_rank` y los índices parciales están en `prisma/migrations/*.sql`, porque Prisma no los modela. `prisma/schema.prisma` describe las tablas como las usa el código. Para una migración nueva: `pnpm migration:create` y escribir el SQL.
+- **Errores de base**: Prisma los envuelve de formas distintas; `errorDePostgres` los reduce al SQLSTATE para responder 409/422 en vez de 500.
 
 ## Pregunta de defensa: ¿y con 5.000 personas en la lista de espera?
 

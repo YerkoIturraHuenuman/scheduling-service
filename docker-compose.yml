@@ -34,8 +34,9 @@ services:
 
   migrate:
     profiles: ["app", "seed"]
-    build: .
-    command: ["node", "dist/src/shared/infrastructure/database/typeorm/run-migrations.js"]
+    build:
+      context: .
+      target: migrate
     environment: *api-env
     depends_on:
       postgres: { condition: service_healthy }
@@ -43,7 +44,7 @@ services:
   seed:
     profiles: ["seed"]
     build: .
-    command: ["node", "dist/src/shared/infrastructure/database/typeorm/seed.js"]
+    command: ["node", "dist/src/shared/infrastructure/database/prisma/seed.js"]
     environment: *api-env
     depends_on:
       migrate: { condition: service_completed_successfully }

@@ -1,12 +1,11 @@
-import { EntityManager } from 'typeorm';
 import { readCsv } from './csv';
-import { Seeder } from './seeder';
+import { SeedClient, Seeder } from './seeder';
 
 export const listaEsperaSeeder: Seeder = {
   name: 'lista-espera',
-  async run(manager: EntityManager): Promise<number> {
+  async run(client: SeedClient): Promise<number> {
     const filas = readCsv('lista_espera.csv');
-    await manager.query(
+    await client.query(
       `INSERT INTO lista_espera (paciente_id, tipo_identificador, especialidad_codigo, centro_id, prioridad, fecha_ingreso)
        SELECT * FROM unnest($1::text[], $2::int[], $3::int[], $4::text[], $5::text[], $6::date[])
        ON CONFLICT (paciente_id, especialidad_codigo, centro_id)
