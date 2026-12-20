@@ -59,3 +59,22 @@ describe('HU-1/HU-2 · agenda y estados (Postgres real)', () => {
     await expect(db.query(base, ['PAC-901', 'agendada'])).resolves.toBeDefined();
   });
 });
+
+describe('Extra · citas candidatas a recordatorio (Postgres real)', () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+  afterAll(async () => app.close());
+
+  it('solo devuelve citas por confirmar que aún no empiezan, con su historial de inasistencias', async () => {
+    const { body } = await request(app.getHttpServer())
+      .get('/api/v1/recordatorios/candidatas?centroId=CEN-01&fecha=2026-12-17')
+      .expect(200);
+    expect(body.length).toBeGreaterThan(0);
+    expect(body[0]).toMatchObject({ citaId: expect.any(String), inasistencias90d: expect.any(Number), riesgoInasistencia: expect.any(Boolean) });
+    const estados = await request(app.getHttpServer()).get('/api/v1/agenda?fecha=2026-12-17&centroId=CEN-01');
+    const agendadas = estados.body.boxes.flatMap((b: any) => b.citas).filter((c: any) => c.estado === 'agendada').length;
+    expect(body).toHaveLength(agendadas);
+  });
+});
