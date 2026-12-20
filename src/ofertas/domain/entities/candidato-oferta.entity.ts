@@ -1,6 +1,7 @@
 /** Persona de la lista de espera a quien se puede ofrecer un cupo (vista propia del módulo de ofertas). */
 export interface CandidatoOferta {
   posicion: number;
+  listaEsperaId: number;
   pacienteId: string;
   tipoIdentificador: number;
   prioridad: string;

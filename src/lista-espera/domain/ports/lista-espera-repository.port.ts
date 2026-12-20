@@ -22,4 +22,7 @@ export abstract class ListaEsperaRepositoryPort {
     limite: number,
     desplazamiento: number,
   ): Promise<{ items: EntradaListaEspera[]; total: number }>;
+
+  /** Saca a la persona de la espera activa: ya tiene hora. */
+  abstract marcarAsignada(pacienteId: string, centroId: string, especialidadCodigo: number): Promise<void>;
 }

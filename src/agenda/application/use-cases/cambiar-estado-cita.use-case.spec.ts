@@ -19,10 +19,20 @@ class CitasFake extends CitasRepositoryPort {
   async guardarTransicion(cita: Cita, desde: EstadoCita, usuario: string) {
     this.transiciones.push({ id: cita.id, desde, hacia: cita.estado, usuario });
   }
+  async buscarCitaQueSeCruza() {
+    return null;
+  }
+  async crearDesdeCupo() {
+    return 'CIT-NUEVA';
+  }
 }
 
 class CuposFake extends CuposRepositoryPort {
   creados: NuevoCupo[] = [];
+  async obtenerParaActualizar() {
+    return null;
+  }
+  async marcarRecuperado() {}
   async crear(cupo: NuevoCupo, liberadoEn: Date, liberadoPor: string): Promise<Cupo> {
     this.creados.push(cupo);
     return { id: 1, ...cupo, estado: 'abierto', liberadoEn, liberadoPor };

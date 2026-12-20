@@ -14,6 +14,7 @@ export interface CupoDto {
   /** Abierto y con la hora de inicio todavía por delante. */
   vigente: boolean;
   liberadoEn: string;
+  ofertas: { total: number; pendiente: { id: number; pacienteId: string } | null };
 }
 
 export function aCupoDto(c: CupoParaOferta, ahora: Date): CupoDto {
@@ -29,5 +30,6 @@ export function aCupoDto(c: CupoParaOferta, ahora: Date): CupoDto {
     estado: c.estado,
     vigente: cupoEsOfertable(c, ahora),
     liberadoEn: toLocalIso(c.liberadoEn),
+    ofertas: { total: c.ofertasTotal, pendiente: c.ofertaPendiente },
   };
 }

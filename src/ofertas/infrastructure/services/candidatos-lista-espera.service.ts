@@ -27,6 +27,7 @@ export class CandidatosListaEsperaService extends CandidatosPort {
       totalElegibles: r.totalElegibles,
       candidatos: r.candidatos.map((c) => ({
         posicion: c.posicion,
+        listaEsperaId: c.id,
         pacienteId: c.pacienteId,
         tipoIdentificador: c.tipoIdentificador,
         prioridad: c.prioridad,

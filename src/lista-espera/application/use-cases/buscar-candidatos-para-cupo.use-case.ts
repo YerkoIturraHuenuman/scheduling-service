@@ -23,11 +23,10 @@ export class BuscarCandidatosParaCupoUseCase {
       excluirPacienteIds: input.excluirPacienteIds ?? [],
     };
 
-    const [entradas, totalElegibles, conflictos] = await Promise.all([
-      this.listaEspera.buscarCandidatos(criterio, limite),
-      this.listaEspera.contarElegibles(criterio),
-      this.listaEspera.buscarOmitidosPorConflicto(criterio, 20),
-    ]);
+    // En secuencia: este caso de uso corre dentro de la transacción de ofertas (una sola conexión)
+    const entradas = await this.listaEspera.buscarCandidatos(criterio, limite);
+    const totalElegibles = await this.listaEspera.contarElegibles(criterio);
+    const conflictos = await this.listaEspera.buscarOmitidosPorConflicto(criterio, 20);
 
     const candidatos: Candidato[] = entradas.map((e, i) => ({
       ...e,

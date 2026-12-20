@@ -11,6 +11,9 @@ export interface CupoParaOferta {
   fin: Date;
   estado: 'abierto' | 'recuperado';
   liberadoEn: Date;
+  ofertasTotal: number;
+  /** Oferta esperando respuesta (a lo más una por cupo). */
+  ofertaPendiente: { id: number; pacienteId: string } | null;
 }
 
 /** Un cupo se puede ofrecer mientras no esté recuperado y su hora no haya pasado. */
