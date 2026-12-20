@@ -30,10 +30,9 @@ function loadEnvFileIfPresent(): void {
 }
 
 /** DataSource para CLI (migraciones y seed). */
-export function createCliDataSource(): DataSource {
+export function createCliDataSource(sobrescribir: Partial<NodeJS.ProcessEnv> = {}): DataSource {
   loadEnvFileIfPresent();
   configurePgTypes();
-  return new DataSource(buildDataSourceOptions(validateEnv(process.env)));
+  return new DataSource(buildDataSourceOptions(validateEnv({ ...process.env, ...sobrescribir })));
 }
 
-export default createCliDataSource();
