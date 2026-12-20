@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import { LoggerModule } from 'nestjs-pino';
+import { AgendaModule } from './agenda/agenda.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
@@ -36,6 +37,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     DatabaseModule,
     SharedModule,
     CatalogosModule,
+    AgendaModule,
     UsuariosModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
