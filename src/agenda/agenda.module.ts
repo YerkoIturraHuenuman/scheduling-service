@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CambiarEstadoCitaUseCase } from './application/use-cases/cambiar-estado-cita.use-case';
+import { RecuperarCupoUseCase } from './application/use-cases/recuperar-cupo.use-case';
 import { ObtenerAgendaDelDiaUseCase } from './application/use-cases/obtener-agenda-del-dia.use-case';
 import { AgendaQueryPort } from './domain/ports/agenda-query.port';
 import { CitasRepositoryPort } from './domain/ports/citas-repository.port';
@@ -17,10 +18,12 @@ import { HistorialAsistenciaRepository } from './infrastructure/repositories/his
   providers: [
     ObtenerAgendaDelDiaUseCase,
     CambiarEstadoCitaUseCase,
+    RecuperarCupoUseCase,
     { provide: CitasRepositoryPort, useClass: CitasRepository },
     { provide: CuposRepositoryPort, useClass: CuposRepository },
     { provide: AgendaQueryPort, useClass: AgendaQueryRepository },
     { provide: HistorialAsistenciaPort, useClass: HistorialAsistenciaRepository },
   ],
+  exports: [RecuperarCupoUseCase],
 })
 export class AgendaModule {}

@@ -23,6 +23,7 @@ class RepoFake extends ListaEsperaRepositoryPort {
   async listar() {
     return { items: [], total: 0 };
   }
+  async marcarAsignada() {}
 }
 
 describe('BuscarCandidatosParaCupoUseCase', () => {

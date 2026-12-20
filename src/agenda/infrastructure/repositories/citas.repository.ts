@@ -42,4 +42,27 @@ export class CitasRepository extends CitasRepositoryPort {
       [cita.id, desde, cita.estado, usuarioId, ts],
     );
   }
+
+  async buscarCitaQueSeCruza(pacienteId: string, inicio: Date, fin: Date): Promise<string | null> {
+    const r = await this.db.queryOne(
+      `SELECT id FROM citas
+        WHERE paciente_id = $1 AND estado <> 'cancelada' AND inicio < $3 AND fin > $2
+        ORDER BY inicio LIMIT 1`,
+      [pacienteId, toSqlTimestamp(inicio), toSqlTimestamp(fin)],
+    );
+    return r ? (r.id as string) : null;
+  }
+
+  async crearDesdeCupo(d: Parameters<CitasRepositoryPort['crearDesdeCupo']>[0]): Promise<string> {
+    // R6: la restricción EXCLUDE de la tabla impide que el box esté ocupado a esa hora
+    const r = await this.db.queryOne(
+      `INSERT INTO citas (centro_id, profesional_id, box, especialidad_codigo, tipo_consulta_codigo,
+                          paciente_id, tipo_identificador, inicio, duracion_min, estado, origen)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'agendada', 'cupo_recuperado')
+       RETURNING id`,
+      [d.centroId, d.profesionalId, d.box, d.especialidadCodigo, d.tipoConsultaCodigo, d.pacienteId,
+       d.tipoIdentificador, toSqlTimestamp(d.inicio), d.duracionMin],
+    );
+    return r!.id as string;
+  }
 }

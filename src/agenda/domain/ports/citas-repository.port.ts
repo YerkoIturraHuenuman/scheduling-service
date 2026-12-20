@@ -11,4 +11,20 @@ export abstract class CitasRepositoryPort {
     usuarioId: string,
     en: Date,
   ): Promise<void>;
+
+  /** Cita no cancelada del paciente que se cruza con [inicio, fin), si existe (R4). */
+  abstract buscarCitaQueSeCruza(pacienteId: string, inicio: Date, fin: Date): Promise<string | null>;
+
+  /** Crea la cita de quien aceptó el cupo, en el mismo profesional, box y horario. */
+  abstract crearDesdeCupo(datos: {
+    centroId: string;
+    profesionalId: string;
+    box: string;
+    especialidadCodigo: number;
+    tipoConsultaCodigo: number;
+    pacienteId: string;
+    tipoIdentificador: number;
+    inicio: Date;
+    duracionMin: number;
+  }): Promise<string>;
 }

@@ -53,6 +53,14 @@ export class DomainExceptionFilter implements ExceptionFilter {
       });
       return;
     }
+    if (pg?.code === '23000') {
+      res.status(HttpStatus.CONFLICT).json({
+        statusCode: 409,
+        code: 'REGISTRO_INMUTABLE',
+        message: 'Ese registro es parte del historial y no se puede borrar ni modificar.',
+      });
+      return;
+    }
     if (pg?.code === '23503') {
       res.status(HttpStatus.UNPROCESSABLE_ENTITY).json({
         statusCode: 422,

@@ -97,4 +97,14 @@ export class ListaEsperaRepository extends ListaEsperaRepositoryPort {
     ]);
     return { items: rows.map(mapear), total: Number(total?.n ?? 0) };
   }
+
+  async marcarAsignada(pacienteId: string, centroId: string, especialidadCodigo: number): Promise<void> {
+    await this.db.query(
+      `WITH u AS (UPDATE lista_espera SET estado = 'asignada'
+                   WHERE paciente_id = $1 AND centro_id = $2 AND especialidad_codigo = $3 AND estado = 'activa'
+               RETURNING id)
+       SELECT id FROM u`,
+      [pacienteId, centroId, especialidadCodigo],
+    );
+  }
 }
