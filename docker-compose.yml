@@ -1,0 +1,64 @@
+# Postgres de desarrollo + (opcional) la API en contenedor.
+#   docker compose up -d postgres               -> solo la base (pnpm start:dev corre en tu máquina)
+#   docker compose --profile app up --build     -> base + migraciones + API
+#   docker compose --profile seed run --rm seed -> carga los CSV del paquete de datos
+name: agenda-service
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:-agenda}
+  DB_PASSWORD: ${DB_PASSWORD:-agenda_dev}
+  DB_NAME: ${DB_NAME:-agenda}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  REFERENCE_NOW: ${REFERENCE_NOW:-2026-12-16T12:00:00}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-agenda}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-agenda_dev}
+      POSTGRES_DB: ${DB_NAME:-agenda}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - agenda_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    profiles: ["app", "seed"]
+    build: .
+    command: ["node", "dist/src/shared/infrastructure/database/typeorm/run-migrations.js"]
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  seed:
+    profiles: ["seed"]
+    build: .
+    command: ["node", "dist/src/shared/infrastructure/database/typeorm/seed.js"]
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3001}:3001"
+    environment:
+      <<: *api-env
+      PORT: 3001
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  agenda_pgdata:
