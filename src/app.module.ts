@@ -8,6 +8,7 @@ import { AgendaModule } from './agenda/agenda.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
 import { ListaEsperaModule } from './lista-espera/lista-espera.module';
 import { OfertasModule } from './ofertas/ofertas.module';
+import { PanelModule } from './panel/panel.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { DatabaseModule } from './shared/infrastructure/database/typeorm/database.module';
@@ -42,6 +43,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     AgendaModule,
     ListaEsperaModule,
     OfertasModule,
+    PanelModule,
     UsuariosModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
