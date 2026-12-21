@@ -72,7 +72,7 @@ Se validan al arrancar. `.env.example` trae todas. La base de datos no usa contr
 | `JWT_PUBLIC_KEY_PREVIOUS` | Clave anterior; se acepta mientras se rota la clave |
 | `REFERENCE_NOW` | Fecha y hora simuladas como "ahora"; si está vacía se usa la hora real de America/Santiago |
 | `SEED_STAFF_CODES` | Opcional. Reemplaza los códigos de acceso del personal que carga el seed; si no se define, se usan los de demostración incluidos en el código |
-| `SWAGGER_ENABLED` | Publica la documentación en `/docs` |
+| `SWAGGER_ENABLED` | Publica la documentación en `/docs`. Viene activa (`true`); con `false` se apaga |
 
 `JWT_PUBLIC_KEY` la escribe `pnpm keys`, que se ejecuta desde `scheduling-bff`.
 
@@ -129,6 +129,10 @@ La respuesta trae `items`, `total`, `page`, `pageSize` y la lista de profesional
 | R6 un box, una cita por hora | restricción `EXCLUDE USING gist` `room_appointments_no_overlap` |
 | R7 riesgo de inasistencia | `schedule/domain/rules/noShowRisk.rules.ts` |
 
+## Estado y versión
+
+`GET /api/v1/health` (sin token) responde `{ status, service, version }`, con la versión del `package.json`. Para los chequeos de Docker y de infraestructura hay `GET /health/live` y `GET /health/ready` (este último comprueba la base de datos). El servicio no está publicado en internet: su estado se ve a través del BFF.
+
 ## Estructura
 
 ```
@@ -151,7 +155,7 @@ Reglas:
 - Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
 - Todo el acceso a datos usa Prisma Client, sin SQL escrito a mano. Las migraciones son la excepción: llevan lo que Prisma no modela (EXCLUDE, triggers, CHECK, columnas generadas, índices parciales).
 - El esquema cambia solo con migraciones (`migrate deploy`), nunca con `db push`.
-- Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos.
+- Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos. Cada línea es un objeto JSON, también en desarrollo.
 
 ## Nombres en la base de datos
 
