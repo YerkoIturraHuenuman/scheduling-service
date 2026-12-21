@@ -18,7 +18,9 @@
     "seed": "ts-node -r tsconfig-paths/register src/shared/infrastructure/database/prisma/seed.ts",
     "seed:prod": "node dist/src/shared/infrastructure/database/prisma/seed.js",
     "db:up": "docker compose up -d postgres",
-    "db:reset": "prisma migrate reset --force && ts-node -r tsconfig-paths/register src/shared/infrastructure/database/prisma/seed.ts"
+    "db:reset": "prisma migrate reset --force && ts-node -r tsconfig-paths/register src/shared/infrastructure/database/prisma/seed.ts",
+    "bootstrap": "[ -f .env ] || cp .env.example .env && docker compose up -d postgres && pnpm migration:run && pnpm seed",
+    "dev": "docker compose up -d postgres && pnpm start:dev"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",

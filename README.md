@@ -15,11 +15,8 @@ Requisitos: Node 24+, pnpm, Docker.
 
 ```bash
 pnpm install
-cp .env.example .env
-docker compose up -d postgres
-pnpm migration:run
-pnpm seed
-pnpm start:dev
+pnpm bootstrap   # primera vez: .env, base y datos
+pnpm dev         # cada vez que se inicia
 ```
 
 La API queda en http://localhost:3001 (docs en `/docs`). Toda ruta salvo `/health/*` exige `Authorization: Bearer` con el JWT firmado por el BFF; se verifica con la clave pública `JWT_PUBLIC_KEY` (y `JWT_PUBLIC_KEY_PREVIOUS` mientras se rota). Quien actúa sale del token y el panel de jefatura exige rol `manager`. `/docs` solo existe con `SWAGGER_ENABLED=true`.
