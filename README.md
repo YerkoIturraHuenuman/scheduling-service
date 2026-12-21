@@ -33,7 +33,7 @@ pnpm dev
 | `pnpm test:e2e` | Pruebas e2e contra Postgres real |
 | `pnpm migration:run` / `migration:status` | Aplica / consulta migraciones (`prisma migrate deploy`) |
 | `pnpm migration:create` | Crea una migración vacía para editarla |
-| `pnpm seed` | Carga catálogos, agenda, lista de espera e historial desde `data/` |
+| `pnpm seed` | Carga catálogos, agenda, lista de espera e historial desde `data/`. Las citas canceladas con 60 minutos o más de margen respecto a la fecha de referencia quedan como cupos liberados |
 | `pnpm db:up` | Solo levanta Postgres |
 | `pnpm db:reset:local` | Borra la base y vuelve a cargar los datos, desde el código fuente |
 | `pnpm db:reset` | Lo mismo, con el código compilado; es el que corre el despliegue |

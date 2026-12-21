@@ -53,23 +53,25 @@ const offer: Offer = {
 describe('GetSlotCandidatesUseCase', () => {
   const candidates = { find: jest.fn().mockResolvedValue({ candidates: [], totalEligible: 0, skipped: [] }) } as unknown as CandidatesPort;
 
+  const offers = { patientsAlreadyOffered: jest.fn().mockResolvedValue(['PAC-022']) } as unknown as OffersRepositoryPort;
+
   it('returns the slot with its candidates', async () => {
     const slots = { get: jest.fn().mockResolvedValue(slot()) } as unknown as ReadSlotsPort;
-    const result = await new GetSlotCandidatesUseCase(slots, candidates, clock).execute(2, 10);
-    expect(result.slot).toMatchObject({ id: 2, active: true });
-    expect(candidates.find).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { excludePatientIds: [], limit: 10 });
+    const output = await new GetSlotCandidatesUseCase(slots, candidates, offers, clock).execute(2, 10);
+    expect(output.slot).toMatchObject({ id: 2, active: true });
+    expect(candidates.find).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { excludePatientIds: ['PAC-022'], limit: 10 });
   });
 
   it('fails when the slot does not exist', async () => {
     const slots = { get: jest.fn().mockResolvedValue(null) } as unknown as ReadSlotsPort;
-    await expect(new GetSlotCandidatesUseCase(slots, candidates, clock).execute(9)).rejects.toBeInstanceOf(SlotNotFoundError);
+    await expect(new GetSlotCandidatesUseCase(slots, candidates, offers, clock).execute(9)).rejects.toBeInstanceOf(SlotNotFoundError);
   });
 
   it('fails when the slot expired or was recovered', async () => {
     const expired = { get: jest.fn().mockResolvedValue(slot({ startsAt: new Date('2026-12-16T11:00:00Z') })) } as unknown as ReadSlotsPort;
     const recovered = { get: jest.fn().mockResolvedValue(slot({ status: 'recovered' })) } as unknown as ReadSlotsPort;
-    await expect(new GetSlotCandidatesUseCase(expired, candidates, clock).execute(2)).rejects.toBeInstanceOf(SlotNotAvailableError);
-    await expect(new GetSlotCandidatesUseCase(recovered, candidates, clock).execute(2)).rejects.toThrow('ya fue recuperado');
+    await expect(new GetSlotCandidatesUseCase(expired, candidates, offers, clock).execute(2)).rejects.toBeInstanceOf(SlotNotAvailableError);
+    await expect(new GetSlotCandidatesUseCase(recovered, candidates, offers, clock).execute(2)).rejects.toThrow('ya fue recuperado');
   });
 });
 
@@ -77,8 +79,8 @@ describe('ListSlotOffersUseCase', () => {
   it('lists the offers of an existing slot', async () => {
     const slots = { get: jest.fn().mockResolvedValue(slot()) } as unknown as ReadSlotsPort;
     const offers = { listBySlot: jest.fn().mockResolvedValue([offer]) } as unknown as OffersRepositoryPort;
-    const result = await new ListSlotOffersUseCase(slots, offers).execute(2);
-    expect(result[0]).toMatchObject({ id: 1, patientId: 'PAC-022', offeredAt: '2026-12-16T12:00:00', answeredAt: null });
+    const output = await new ListSlotOffersUseCase(slots, offers).execute(2);
+    expect(output[0]).toMatchObject({ id: 1, patientId: 'PAC-022', offeredAt: '2026-12-16T12:00:00', answeredAt: null });
   });
 
   it('fails when the slot does not exist', async () => {
@@ -90,11 +92,30 @@ describe('ListSlotOffersUseCase', () => {
 describe('ListSlotsUseCase', () => {
   it('marks each slot as active or not', async () => {
     const slots = {
-      list: jest.fn().mockResolvedValue([slot(), slot({ id: 3, startsAt: new Date('2026-12-16T09:00:00Z') })]),
+      list: jest.fn().mockResolvedValue({ items: [slot(), slot({ id: 3, startsAt: new Date('2026-12-16T09:00:00Z') })], total: 2 }),
+      professionals: jest.fn().mockResolvedValue([{ id: 'PROF-01', name: 'Dra. Ana' }]),
     } as unknown as ReadSlotsPort;
-    const result = await new ListSlotsUseCase(slots, clock).execute({ centerId: 'CEN-01', status: 'open' });
-    expect(slots.list).toHaveBeenCalledWith({ centerId: 'CEN-01', status: 'open' });
-    expect(result.map((s) => s.active)).toEqual([true, false]);
+    const output = await new ListSlotsUseCase(slots, clock).execute({ centerId: 'CEN-01', status: 'recovered' });
+    expect(slots.list).toHaveBeenCalledWith({ centerId: 'CEN-01', status: 'recovered', order: 'asc', page: 1, pageSize: 12 });
+    expect(output.items.map((item) => item.active)).toEqual([true, false]);
+    expect(output).toMatchObject({ total: 2, page: 1, pageSize: 12, professionals: [{ id: 'PROF-01', name: 'Dra. Ana' }] });
+  });
+
+  it('limits open slots to those that have not started and narrows by day and hour', async () => {
+    const slots = {
+      list: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+      professionals: jest.fn().mockResolvedValue([]),
+    } as unknown as ReadSlotsPort;
+    await new ListSlotsUseCase(slots, clock).execute({ centerId: 'CEN-01', status: 'open', date: '2026-12-18', hour: 11, order: 'desc', page: 2, pageSize: 6 });
+    expect(slots.list).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startsFrom: new Date('2026-12-18T11:00:00Z'),
+        startsBefore: new Date('2026-12-18T12:00:00Z'),
+        order: 'desc',
+        page: 2,
+        pageSize: 6,
+      }),
+    );
   });
 });
 
