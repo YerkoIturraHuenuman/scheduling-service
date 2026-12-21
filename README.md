@@ -86,20 +86,20 @@ Prefijo `/api/v1`. Todas las rutas, salvo `/health/live` y `/health/ready`, pide
 
 | Regla | Dónde |
 |---|---|
-| R1 estados | `schedule/domain/entities/appointmentStatus.ts` y `Appointment.transitionTo` |
-| R2 cupo liberado (≥ 60 min) | `schedule/domain/entities/slot.entity.ts` |
-| R3 orden de la lista | `waitlist/domain/entities/waitlistEntry.ts` y el índice `order_waitlist_idx` |
+| R1 estados | `schedule/domain/rules/appointmentStatus.rules.ts` y `appointment.rules.ts` |
+| R2 cupo liberado (≥ 60 min) | `schedule/domain/rules/slot.rules.ts` |
+| R3 orden de la lista | `waitlist/domain/rules/waitlist.rules.ts` y el índice `order_waitlist_idx` |
 | R4 sin choque de horario | `WaitlistRepository` |
-| R5 ofertas | `offers/` y los triggers de la migración de ofertas |
+| R5 ofertas | `offers/domain/rules/` y los triggers de la migración de ofertas |
 | R6 un box, una cita por hora | restricción `EXCLUDE USING gist` `room_appointments_no_overlap` |
-| R7 riesgo de inasistencia | `schedule/domain/entities/noShowRisk.ts` |
+| R7 riesgo de inasistencia | `schedule/domain/rules/noShowRisk.rules.ts` |
 
 ## Estructura
 
 ```
 src/
   schedule/ waitlist/ offers/ dashboard/ catalogs/ users/   un módulo por área
-    domain/           entidades, errores y puertos; no depende de nada
+    domain/           entities (modelos), rules (reglas de negocio), errors y ports; no depende de nada
     application/      casos de uso y DTOs; solo depende de domain
     infrastructure/   controladores, repositorios y servicios
   shared/             lo que usan 2 o más módulos (config, base de datos, guards, interceptores)

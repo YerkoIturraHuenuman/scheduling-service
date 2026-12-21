@@ -14,7 +14,3 @@ export interface OfferSlot {
   offersTotal: number;
   pendingOffer: { id: number; patientId: string } | null;
 }
-
-export function slotIsOfferable(slot: Pick<OfferSlot, 'status' | 'startsAt'>, now: Date): boolean {
-  return slot.status === 'open' && slot.startsAt.getTime() > now.getTime();
-}

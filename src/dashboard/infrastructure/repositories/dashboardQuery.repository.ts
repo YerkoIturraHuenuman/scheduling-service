@@ -1,32 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { addDays } from '@/shared/application/dto/localTime';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import type { Prisma } from '@/shared/infrastructure/database/prisma/generated/client';
-import { classifyLostReason, LostAppointment, LostReason, OfferHistory, ratio, DashboardSummary } from '../../domain/entities/dashboardSummary.entity';
-import { REASON_LABEL } from '../../domain/constants/dashboardSummary.entity.constants';
+import { LostAppointment, LostReason, OfferHistory, DashboardSummary } from '../../domain/entities/dashboardSummary.entity';
 import { DashboardFilter, DashboardQueryPort } from '../../domain/ports/dashboardQuery.port';
-
-const hours = (minutes: number): number => Math.round((minutes / 60) * 10) / 10;
-
-const lostReasonFilter = (reason: LostReason): Prisma.AppointmentWhereInput => {
-  switch (reason) {
-    case 'no_show':
-      return { status: 'no_show' };
-    case 'recovered_slot':
-      return { status: 'cancelled', slot: { is: { status: 'recovered' } } };
-    case 'released_slot_not_recovered':
-      return { status: 'cancelled', slot: { is: { status: { not: 'recovered' } } } };
-    case 'late_cancellation':
-      return { status: 'cancelled', slot: { is: null }, transitions: { some: { to: 'cancelled' } } };
-    case 'cancelled_no_notice_data':
-      return { status: 'cancelled', slot: { is: null }, transitions: { none: { to: 'cancelled' } } };
-  }
-};
-
-const inPeriod = (f: DashboardFilter): Prisma.DateTimeFilter => {
-  const from = new Date(`${f.from}T00:00:00Z`);
-  return { gte: from, lt: addDays(new Date(`${f.to}T00:00:00Z`), 1) };
-};
+import { containsText, inPeriod, lostReasonFilter, stillOfferable } from './dashboardQuery.filters';
+import { toDashboardSummary } from './dashboardSummary.mapper';
 
 @Injectable()
 export class DashboardQueryRepository extends DashboardQueryPort {
@@ -34,115 +12,71 @@ export class DashboardQueryRepository extends DashboardQueryPort {
     super();
   }
 
-  async summary(f: DashboardFilter, now: Date): Promise<DashboardSummary> {
-    const c = this.db.client;
-    const period = inPeriod(f);
-    const periodSlots: Prisma.SlotWhereInput = { centerId: f.centerId, startsAt: period };
+  async summary(filter: DashboardFilter, now: Date): Promise<DashboardSummary> {
+    const [slots, offersByResponse, minutesByOrigin, lostAppointments] = await Promise.all([
+      this.countSlots(filter, now),
+      this.db.client.offer.groupBy({ by: ['response'], where: { slot: this.periodSlots(filter) }, _count: { _all: true } }),
+      this.db.client.appointment.groupBy({
+        by: ['origin', 'status'],
+        where: { centerId: filter.centerId, startsAt: inPeriod(filter) },
+        _sum: { durationMin: true },
+      }),
+      this.findLost(filter, now),
+    ]);
+    return toDashboardSummary({ slots, offersByResponse, minutesByOrigin, lostAppointments });
+  }
+
+  private periodSlots(filter: DashboardFilter): Prisma.SlotWhereInput {
+    return { centerId: filter.centerId, startsAt: inPeriod(filter) };
+  }
+
+  private async countSlots(filter: DashboardFilter, now: Date) {
+    const period = inPeriod(filter);
+    const periodSlots = this.periodSlots(filter);
     const expiredOpen: Prisma.SlotWhereInput = { ...periodSlots, status: 'open', startsAt: { ...period, lte: now } };
+    const [released, recovered, inManagement, lost, lostNoOffers] = await Promise.all([
+      this.db.client.slot.count({ where: periodSlots }),
+      this.db.client.slot.count({ where: { ...periodSlots, status: 'recovered' } }),
+      this.db.client.slot.count({ where: { ...periodSlots, status: 'open', startsAt: { ...period, gt: now } } }),
+      this.db.client.slot.count({ where: expiredOpen }),
+      this.db.client.slot.count({ where: { ...expiredOpen, offers: { none: {} } } }),
+    ]);
+    return { released, recovered, inManagement, lost, lostNoOffers };
+  }
 
-    const [released, recoveredSlots, inManagement, lost, lostNoOffers, offersByResponse, minutesByOrigin, lostByAppointment] =
-      await Promise.all([
-        c.slot.count({ where: periodSlots }),
-        c.slot.count({ where: { ...periodSlots, status: 'recovered' } }),
-        c.slot.count({ where: { ...periodSlots, status: 'open', startsAt: { ...period, gt: now } } }),
-        c.slot.count({ where: expiredOpen }),
-        c.slot.count({ where: { ...expiredOpen, offers: { none: {} } } }),
-        c.offer.groupBy({ by: ['response'], where: { slot: periodSlots }, _count: { _all: true } }),
-        c.appointment.groupBy({
-          by: ['origin', 'status'],
-          where: { centerId: f.centerId, startsAt: period },
-          _sum: { durationMin: true },
-        }),
-        c.appointment.findMany({
-          where: { centerId: f.centerId, origin: 'schedule', status: { in: ['cancelled', 'no_show'] }, startsAt: period },
-          select: {
-            status: true,
-            durationMin: true,
-            slot: { select: { status: true } },
-            transitions: { where: { to: 'cancelled' }, select: { id: true }, take: 1 },
-          },
-        }),
-      ]);
-
-    const offers = (response: string) => offersByResponse.find((o) => o.response === response)?._count._all ?? 0;
-    const offersTotal = offersByResponse.reduce((n, o) => n + o._count._all, 0);
-    const pending = offers('pending');
-    const accepted = offers('accepted');
-
-    const minutes = (origin: string, statuses?: string[]) =>
-      minutesByOrigin
-        .filter((m) => m.origin === origin && (!statuses || statuses.includes(m.status)))
-        .reduce((n, m) => n + (m._sum.durationMin ?? 0), 0);
-    const scheduled = minutes('schedule');
-    const lostMin = minutes('schedule', ['cancelled', 'no_show']);
-    const recoveredMin = minutesByOrigin
-      .filter((m) => m.origin === 'recovered_slot' && m.status !== 'cancelled')
-      .reduce((n, m) => n + (m._sum.durationMin ?? 0), 0);
-
-    const reasons = new Map<LostReason, { appointments: number; minutes: number }>();
-    for (const appointment of lostByAppointment) {
-      const reason = classifyLostReason({
-        status: appointment.status,
-        hasSlot: Boolean(appointment.slot),
-        slotStatus: appointment.slot?.status ?? null,
-        hasCancelTransition: appointment.transitions.length > 0,
-      });
-      const accumulated = reasons.get(reason) ?? { appointments: 0, minutes: 0 };
-      reasons.set(reason, { appointments: accumulated.appointments + 1, minutes: accumulated.minutes + appointment.durationMin });
-    }
-
-    const net = Math.max(lostMin - recoveredMin, 0);
-    return {
-      slots: {
-        released,
-        recovered: recoveredSlots,
-        inManagement,
-        lost,
-        lostNoOffers,
-        recoveryRate: ratio(recoveredSlots, released),
+  private findLost(filter: DashboardFilter, now: Date) {
+    return this.db.client.appointment.findMany({
+      where: { centerId: filter.centerId, origin: 'schedule', status: { in: ['cancelled', 'no_show'] }, startsAt: inPeriod(filter), NOT: stillOfferable(now) },
+      select: {
+        status: true,
+        durationMin: true,
+        slot: { select: { status: true } },
+        transitions: { where: { to: 'cancelled' }, select: { id: true }, take: 1 },
       },
-      offers: {
-        total: offersTotal,
-        accepted,
-        rejected: offers('rejected'),
-        unanswered: offers('no_answer'),
-        pending,
-        acceptanceRate: ratio(accepted, offersTotal - pending),
-      },
-      hours: {
-        scheduled: hours(scheduled),
-        lost: hours(lostMin),
-        recovered: hours(recoveredMin),
-        netLost: hours(net),
-        lostPercentage: ratio(lostMin, scheduled),
-        netLostPercentage: ratio(net, scheduled),
-      },
-      lostByReason: [...reasons.entries()]
-        .sort((a, b) => b[1].minutes - a[1].minutes)
-        .map(([reason, v]) => ({ reason, label: REASON_LABEL[reason], appointments: v.appointments, hours: hours(v.minutes) })),
-    };
+    });
   }
 
   async lostAppointments(
-    f: DashboardFilter & { search?: string },
+    filter: DashboardFilter & { search?: string },
     reason: LostReason,
     limit: number,
     offset: number,
+    now: Date,
   ): Promise<{ items: LostAppointment[]; total: number }> {
-    const search = f.search?.trim();
-    const contains = (value: string) => ({ contains: value, mode: 'insensitive' as const });
+    const search = filter.search?.trim();
     const where: Prisma.AppointmentWhereInput = {
-      centerId: f.centerId,
+      centerId: filter.centerId,
       origin: 'schedule',
-      startsAt: inPeriod(f),
+      startsAt: inPeriod(filter),
       ...lostReasonFilter(reason),
+      NOT: stillOfferable(now),
       ...(search && {
         OR: [
-          { id: contains(search) },
-          { patientId: contains(search) },
-          { room: contains(search) },
-          { specialty: { name: contains(search) } },
-          { professional: { name: contains(search) } },
+          { id: containsText(search) },
+          { patientId: containsText(search) },
+          { room: containsText(search) },
+          { specialty: { name: containsText(search) } },
+          { professional: { name: containsText(search) } },
         ],
       }),
     };
@@ -162,37 +96,36 @@ export class DashboardQueryRepository extends DashboardQueryPort {
     ]);
     return {
       total,
-      items: rows.map((a) => ({
-        id: a.id,
-        patientId: a.patientId,
-        startsAt: a.startsAt,
-        durationMin: a.durationMin,
-        specialty: a.specialty.name,
-        professional: a.professional.name,
-        room: a.room,
-        status: a.status,
-        recoveredBy: a.slot?.offers[0]?.patientId ?? null,
+      items: rows.map((appointment) => ({
+        id: appointment.id,
+        patientId: appointment.patientId,
+        startsAt: appointment.startsAt,
+        durationMin: appointment.durationMin,
+        specialty: appointment.specialty.name,
+        professional: appointment.professional.name,
+        room: appointment.room,
+        status: appointment.status,
+        recoveredBy: appointment.slot?.offers[0]?.patientId ?? null,
       })),
     };
   }
 
   async offersHistory(
-    f: DashboardFilter & { response?: string; search?: string },
+    filter: DashboardFilter & { response?: string; search?: string },
     limit: number,
     offset: number,
   ): Promise<{ items: OfferHistory[]; total: number }> {
-    const search = f.search?.trim();
-    const contains = (value: string) => ({ contains: value, mode: 'insensitive' as const });
+    const search = filter.search?.trim();
     const where: Prisma.OfferWhereInput = {
-      slot: { centerId: f.centerId, startsAt: inPeriod(f) },
-      ...(f.response && { response: f.response }),
+      slot: { centerId: filter.centerId, startsAt: inPeriod(filter) },
+      ...(filter.response && { response: filter.response }),
       ...(search && {
         OR: [
-          { patientId: contains(search) },
-          { slot: { room: contains(search) } },
-          { slot: { specialty: { name: contains(search) } } },
-          { slot: { professional: { name: contains(search) } } },
-          { offeredByUser: { name: contains(search) } },
+          { patientId: containsText(search) },
+          { slot: { room: containsText(search) } },
+          { slot: { specialty: { name: containsText(search) } } },
+          { slot: { professional: { name: containsText(search) } } },
+          { offeredByUser: { name: containsText(search) } },
         ],
       }),
     };
@@ -213,22 +146,22 @@ export class DashboardQueryRepository extends DashboardQueryPort {
 
     return {
       total,
-      items: rows.map((o) => ({
-        id: Number(o.id),
-        slotId: Number(o.slotId),
-        order: o.order,
-        patientId: o.patientId,
-        response: o.response as OfferHistory['response'],
-        reason: o.reason,
-        offeredAt: o.offeredAt,
-        offeredBy: { id: o.offeredBy, name: o.offeredByUser.name },
-        answeredAt: o.answeredAt,
-        answeredBy: o.answeredBy ? { id: o.answeredBy, name: o.answeredByUser!.name } : null,
+      items: rows.map((offer) => ({
+        id: Number(offer.id),
+        slotId: Number(offer.slotId),
+        order: offer.order,
+        patientId: offer.patientId,
+        response: offer.response as OfferHistory['response'],
+        reason: offer.reason,
+        offeredAt: offer.offeredAt,
+        offeredBy: { id: offer.offeredBy, name: offer.offeredByUser.name },
+        answeredAt: offer.answeredAt,
+        answeredBy: offer.answeredBy ? { id: offer.answeredBy, name: offer.answeredByUser!.name } : null,
         slot: {
-          startsAt: o.slot.startsAt,
-          room: o.slot.room,
-          professional: o.slot.professional.name,
-          specialty: o.slot.specialty.name,
+          startsAt: offer.slot.startsAt,
+          room: offer.slot.room,
+          professional: offer.slot.professional.name,
+          specialty: offer.slot.specialty.name,
         },
       })),
     };

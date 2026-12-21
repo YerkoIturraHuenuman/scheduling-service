@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { toLocalIso } from '@/shared/application/dto/localTime';
 import { ClockPort } from '@/shared/application/ports/clock.port';
-import { isNoShowRisk, riskWindow } from '../../domain/entities/noShowRisk';
+import { NoShowRiskRules } from '../../domain/rules/noShowRisk.rules';
 import { ScheduleQueryPort } from '../../domain/ports/scheduleQuery.port';
 import { AttendanceHistoryPort } from '../../domain/ports/attendanceHistory.port';
 import { ReminderCandidatesQuery, AppointmentToRemindDto } from '../dto/reminderCandidates.dto';
@@ -19,7 +19,7 @@ export class GetAppointmentsToRemindUseCase {
     const appointments = (await this.schedule.dayAppointments(q.centerId, q.date)).filter(
       (c) => c.status === 'scheduled' && c.startsAt.getTime() > now.getTime(),
     );
-    const { from, to } = riskWindow(now);
+    const { from, to } = NoShowRiskRules.riskWindow(now);
     const noShows = await this.history.noShowsByPatient(
       [...new Set(appointments.map((c) => c.patientId))],
       from,
@@ -36,7 +36,7 @@ export class GetAppointmentsToRemindUseCase {
         specialty: c.specialtyName,
         room: c.room,
         noShows90d: n,
-        noShowRisk: isNoShowRisk(n),
+        noShowRisk: NoShowRiskRules.isNoShowRisk(n),
       };
     });
   }

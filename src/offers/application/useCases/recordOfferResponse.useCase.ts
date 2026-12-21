@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ClockPort } from '@/shared/application/ports/clock.port';
 import { UnitOfWorkPort } from '@/shared/application/ports/unitOfWork.port';
-import { slotIsOfferable } from '../../domain/entities/offerSlot.entity';
-import { responseEffect } from '../../domain/entities/offer.entity';
+import { OfferRules } from '../../domain/rules/offer.rules';
+import { OfferSlotRules } from '../../domain/rules/offerSlot.rules';
 import { SlotNotAvailableError } from '../../domain/errors/slotNotAvailable.error';
 import { OfferNotFoundError, OfferAlreadyAnsweredError } from '../../domain/errors/offerErrors';
 import { ReadSlotsPort } from '../../domain/ports/readSlots.port';
@@ -33,12 +33,12 @@ export class RecordOfferResponseUseCase {
       if (offer.response !== 'pending') throw new OfferAlreadyAnsweredError(offer.id, offer.response);
 
       const now = this.clock.now();
-      const effect = responseEffect(body.response);
+      const effect = OfferRules.responseEffect(body.response);
       let createdAppointment: { id: string } | null = null;
       let nextOffer = null;
 
       if (effect === 'recover_slot') {
-        if (!slotIsOfferable(slot, now)) {
+        if (!OfferSlotRules.isOfferable(slot, now)) {
           throw new SlotNotAvailableError(slot.id, slot.status === 'recovered' ? 'recovered' : 'expired');
         }
       }
@@ -53,7 +53,7 @@ export class RecordOfferResponseUseCase {
           specialtyCode: slot.specialtyCode,
         });
         createdAppointment = { id: appointmentId };
-      } else if (slotIsOfferable(slot, now)) {
+      } else if (OfferSlotRules.isOfferable(slot, now)) {
         nextOffer = await this.offerSlot.offerToNext(slot, userId, now);
       }
 
