@@ -24,7 +24,7 @@ pnpm start:dev
 
 La API queda en http://localhost:3001 (docs en `/docs`). Toda ruta salvo `/health/*` exige `Authorization: Bearer` con el JWT firmado por el BFF; se verifica con la clave pública `JWT_PUBLIC_KEY` (y `JWT_PUBLIC_KEY_PREVIOUS` mientras se rota). Quien actúa sale del token y el panel de jefatura exige rol `manager`. `/docs` solo existe con `SWAGGER_ENABLED=true`.
 
-Todo en contenedores: `docker compose --profile seed run --rm seed && docker compose --profile app up --build`. La imagen aplica las migraciones al arrancar y escucha en el puerto 4102, el que asigna el repo de infra.
+Todo en contenedores: `docker compose --profile seed run --rm seed && docker compose --profile app up --build`. La imagen aplica las migraciones al arrancar y escucha en el puerto 4102.
 
 Pruebas:
 
@@ -80,10 +80,6 @@ Producción: configuración validada al arrancar (zod), esquema solo por migraci
 - **Todo el acceso a datos es Prisma Client, sin SQL escrito a mano.** Las migraciones son la única excepción, porque llevan lo que Prisma no modela (EXCLUDE, triggers, CHECK, columnas generadas, índices parciales).
 - **Aislamiento Serializable**: `UnitOfWork.run` reintenta hasta 6 veces si Postgres aborta una de dos operaciones que se pisan; si aun así no cabe, responde 409. Las escrituras críticas además son condicionales.
 - **Errores de base**: Prisma los envuelve de formas distintas; `postgresError` los reduce al SQLSTATE para responder 409/422 en vez de 500.
-
-## Pregunta de defensa: ¿y con 5.000 personas en la lista de espera?
-
-El orden **no se hace en memoria**. R3 es `ORDER BY priority_rank, entry_date, patient_id` sobre el índice parcial `order_waitlist_idx (center, specialty, priority_rank, entry_date, patient_id) WHERE status = 'active'`, con `LIMIT`. Postgres recorre el índice desde el principio y se detiene al reunir al primer candidato elegible: el costo depende de cuántos se saltan por R4, no del tamaño de la lista. `priority_rank` es una columna generada (High=1, Medium=2, Low=3) para que el orden por prioridad sea indexable. El listado también pagina en la base. Una prueba e2e comprueba que el orden de SQL coincide con la función de dominio.
 
 ## Convención de nombres en la base
 
