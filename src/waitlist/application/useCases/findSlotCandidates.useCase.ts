@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { toLocalIso } from '@/shared/application/dto/localTime';
 import { Candidate, Skipped } from '../../domain/entities/candidate.entity';
-import { explainPosition } from '../../domain/entities/waitlistEntry';
+import { WaitlistRules } from '../../domain/rules/waitlist.rules';
 import { WaitlistRepositoryPort } from '../../domain/ports/waitlistRepository.port';
 import { FindCandidatesInput, CandidatesResult } from '../dto/candidates.dto';
 import { DEFAULT_LIMIT, MAX_LIMIT } from '../constants/findSlotCandidates.useCase.constants';
@@ -24,17 +24,17 @@ export class FindSlotCandidatesUseCase {
     const totalEligible = await this.waitlist.countEligible(criteria);
     const conflicts = await this.waitlist.findSkippedByConflict(criteria, 20);
 
-    const candidates: Candidate[] = entries.map((e, i) => ({
-      ...e,
-      position: i + 1,
-      reason: explainPosition(e, i + 1, totalEligible),
+    const candidates: Candidate[] = entries.map((entry, index) => ({
+      ...entry,
+      position: index + 1,
+      reason: WaitlistRules.explainPosition(entry, index + 1, totalEligible),
     }));
 
-    const skipped: Skipped[] = conflicts.map((c) => ({
-      patientId: c.patientId,
-      priority: c.priority,
-      entryDate: c.entryDate,
-      reason: `Ya tiene la cita ${c.appointmentId} a las ${toLocalIso(c.appointmentStartsAt).slice(11, 16)}, que se cruza con este cupo.`,
+    const skipped: Skipped[] = conflicts.map((conflict) => ({
+      patientId: conflict.patientId,
+      priority: conflict.priority,
+      entryDate: conflict.entryDate,
+      reason: `Ya tiene la cita ${conflict.appointmentId} a las ${toLocalIso(conflict.appointmentStartsAt).slice(11, 16)}, que se cruza con este cupo.`,
     }));
 
     return { candidates, totalEligible, skipped };

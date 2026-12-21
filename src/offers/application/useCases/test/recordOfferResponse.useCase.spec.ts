@@ -9,7 +9,7 @@ import { OffersRepositoryPort } from '../../../domain/ports/offersRepository.por
 import { SlotRecoveryPort } from '../../../domain/ports/slotRecovery.port';
 import { OfferSlotUseCase } from '../offerSlot.useCase';
 import { RecordOfferResponseUseCase } from '../recordOfferResponse.useCase';
-import { uow, clock, slotBase, WAITING } from '../../fixtures/recordOfferResponse.useCase.fixtures';
+import { uow, clock, slotBase, WAITING } from './recordOfferResponse.useCase.fixtures';
 
 class SlotsFake extends ReadSlotsPort {
   constructor(public slot: OfferSlot) {

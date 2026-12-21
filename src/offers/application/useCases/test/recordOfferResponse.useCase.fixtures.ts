@@ -1,10 +1,10 @@
 import { ClockPort } from '@/shared/application/ports/clock.port';
 import { UnitOfWorkPort } from '@/shared/application/ports/unitOfWork.port';
-import { OfferSlot } from '../../domain/entities/offerSlot.entity';
+import { OfferSlot } from '../../../domain/entities/offerSlot.entity';
 
 export const NOW = new Date('2026-12-16T12:00:00Z');
 
-export const uow: UnitOfWorkPort = { run: (w) => w() };
+export const unitOfWork: UnitOfWorkPort = { run: (work) => work() };
 
 export const clock: ClockPort = { now: () => NOW };
 

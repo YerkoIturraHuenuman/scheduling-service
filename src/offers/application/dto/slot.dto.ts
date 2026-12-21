@@ -1,4 +1,5 @@
-import { OfferSlot, slotIsOfferable } from '../../domain/entities/offerSlot.entity';
+import { OfferSlot } from '../../domain/entities/offerSlot.entity';
+import { OfferSlotRules } from '../../domain/rules/offerSlot.rules';
 import { toLocalIso } from '@/shared/application/dto/localTime';
 
 export interface SlotDto {
@@ -16,19 +17,19 @@ export interface SlotDto {
   offers: { total: number; pending: { id: number; patientId: string } | null };
 }
 
-export function toSlotDto(c: OfferSlot, now: Date): SlotDto {
+export function toSlotDto(slot: OfferSlot, now: Date): SlotDto {
   return {
-    id: c.id,
-    appointmentId: c.appointmentId,
-    centerId: c.centerId,
-    professional: { id: c.professionalId, name: c.professionalName },
-    room: c.room,
-    specialty: { code: c.specialtyCode, name: c.specialtyName },
-    startsAt: toLocalIso(c.startsAt),
-    endsAt: toLocalIso(c.endsAt),
-    status: c.status,
-    active: slotIsOfferable(c, now),
-    releasedAt: toLocalIso(c.releasedAt),
-    offers: { total: c.offersTotal, pending: c.pendingOffer },
+    id: slot.id,
+    appointmentId: slot.appointmentId,
+    centerId: slot.centerId,
+    professional: { id: slot.professionalId, name: slot.professionalName },
+    room: slot.room,
+    specialty: { code: slot.specialtyCode, name: slot.specialtyName },
+    startsAt: toLocalIso(slot.startsAt),
+    endsAt: toLocalIso(slot.endsAt),
+    status: slot.status,
+    active: OfferSlotRules.isOfferable(slot, now),
+    releasedAt: toLocalIso(slot.releasedAt),
+    offers: { total: slot.offersTotal, pending: slot.pendingOffer },
   };
 }

@@ -21,7 +21,3 @@ export interface Offer {
 export type NewOffer = Pick<Offer, 'slotId' | 'patientId' | 'waitlistId' | 'order' | 'reason'>;
 
 export type ResponseEffect = 'recover_slot' | 'pass_to_next';
-
-export function responseEffect(response: RecordableResponse): ResponseEffect {
-  return response === 'accepted' ? 'recover_slot' : 'pass_to_next';
-}

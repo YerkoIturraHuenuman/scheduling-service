@@ -1,7 +1,5 @@
-import { InvalidTransitionError } from '../errors/invalidTransition.error';
-import { cancellationReleasesSlot } from './slot.entity';
-import { canTransition, allowedTransitions } from './appointmentStatus';
 import { APPOINTMENT_STATUSES } from '../constants/appointment.entity.constants';
+
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
 export class Appointment {
@@ -19,16 +17,5 @@ export class Appointment {
 
   get endsAt(): Date {
     return new Date(this.startsAt.getTime() + this.durationMin * 60_000);
-  }
-
-  transitionTo(to: AppointmentStatus, now: Date): { appointment: Appointment; releasesSlot: boolean } {
-    if (!canTransition(this.status, to)) {
-      throw new InvalidTransitionError(this.id, this.status, to, [...allowedTransitions(this.status)]);
-    }
-    const appointment = new Appointment(
-      this.id, this.centerId, this.professionalId, this.room, this.specialtyCode,
-      this.patientId, this.startsAt, this.durationMin, to,
-    );
-    return { appointment, releasesSlot: to === 'cancelled' && cancellationReleasesSlot(this.startsAt, now) };
   }
 }

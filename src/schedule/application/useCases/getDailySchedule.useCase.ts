@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { toLocalIso } from '@/shared/application/dto/localTime';
 import { ClockPort } from '@/shared/application/ports/clock.port';
-import { isNoShowRisk, riskWindow } from '../../domain/entities/noShowRisk';
+import { NoShowRiskRules } from '../../domain/rules/noShowRisk.rules';
 import { ScheduleQueryPort } from '../../domain/ports/scheduleQuery.port';
 import { AttendanceHistoryPort } from '../../domain/ports/attendanceHistory.port';
 import { DailyScheduleDto, ScheduleRoomDto } from '../dto/dailySchedule.dto';
@@ -29,7 +29,7 @@ export class GetDailyScheduleUseCase {
       limit: query.limit ?? DEFAULT_PAGE_SIZE,
     });
 
-    const { from, to } = riskWindow(now);
+    const { from, to } = NoShowRiskRules.riskWindow(now);
     const patients = [...new Set(page.appointments.map((c) => c.patientId))];
     const noShows = await this.history.noShowsByPatient(patients, from, to);
 
@@ -59,7 +59,7 @@ export class GetDailyScheduleUseCase {
         patient: {
           id: c.patientId,
           identifierType: c.identifierType,
-          noShowRisk: isNoShowRisk(n),
+          noShowRisk: NoShowRiskRules.isNoShowRisk(n),
           noShows90d: n,
         },
       });

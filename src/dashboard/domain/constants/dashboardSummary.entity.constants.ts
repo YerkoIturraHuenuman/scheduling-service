@@ -7,3 +7,11 @@ export const REASON_LABEL: Record<LostReason, string> = {
   released_slot_not_recovered: 'Cupo liberado que nadie ocupó',
   recovered_slot: 'Cupo liberado y recuperado desde la lista de espera',
 };
+
+export const LOST_REASONS: LostReason[] = [
+  'no_show',
+  'late_cancellation',
+  'cancelled_no_notice_data',
+  'released_slot_not_recovered',
+  'recovered_slot',
+];

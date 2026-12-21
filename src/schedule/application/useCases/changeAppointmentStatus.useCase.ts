@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { toLocalIso } from '@/shared/application/dto/localTime';
 import { ClockPort } from '@/shared/application/ports/clock.port';
 import { UnitOfWorkPort } from '@/shared/application/ports/unitOfWork.port';
-import { slotFromAppointment } from '../../domain/entities/slot.entity';
 import { AppointmentNotFoundError } from '../../domain/errors/appointmentNotFound.error';
 import { NoShowBeforeStartError } from '../../domain/errors/noShowBeforeStart.error';
 import { AppointmentsRepositoryPort } from '../../domain/ports/appointmentsRepository.port';
 import { SlotsRepositoryPort } from '../../domain/ports/slotsRepository.port';
+import { AppointmentRules } from '../../domain/rules/appointment.rules';
+import { SlotRules } from '../../domain/rules/slot.rules';
 import { ChangeStatusBody, StatusChangeDto } from '../dto/changeStatus.dto';
 
 @Injectable()
@@ -27,10 +28,10 @@ export class ChangeAppointmentStatusUseCase {
       if (body.status === 'no_show' && now.getTime() < current.startsAt.getTime()) {
         throw new NoShowBeforeStartError(current.id, toLocalIso(current.startsAt).slice(11, 16));
       }
-      const { appointment, releasesSlot } = current.transitionTo(body.status, now);
+      const { appointment, releasesSlot } = AppointmentRules.transition(current, body.status, now);
       await this.appointments.saveTransition(appointment, current.status, userId, now);
 
-      const slot = releasesSlot ? await this.slots.create(slotFromAppointment(appointment), now, userId) : null;
+      const slot = releasesSlot ? await this.slots.create(SlotRules.fromAppointment(appointment), now, userId) : null;
 
       return {
         appointment: {

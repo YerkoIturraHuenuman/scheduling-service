@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ClockPort } from '@/shared/application/ports/clock.port';
 import { UnitOfWorkPort } from '@/shared/application/ports/unitOfWork.port';
-import { OfferSlot, slotIsOfferable } from '../../domain/entities/offerSlot.entity';
+import { OfferSlot } from '../../domain/entities/offerSlot.entity';
+import { OfferSlotRules } from '../../domain/rules/offerSlot.rules';
 import { Offer } from '../../domain/entities/offer.entity';
 import { SlotNotAvailableError } from '../../domain/errors/slotNotAvailable.error';
 import { SlotNotFoundError } from '../../domain/errors/slotNotFound.error';
@@ -27,7 +28,7 @@ export class OfferSlotUseCase {
       if (!slot) throw new SlotNotFoundError(slotId);
 
       const now = this.clock.now();
-      if (!slotIsOfferable(slot, now)) {
+      if (!OfferSlotRules.isOfferable(slot, now)) {
         throw new SlotNotAvailableError(slot.id, slot.status === 'recovered' ? 'recovered' : 'expired');
       }
       const pending = await this.offers.getPendingBySlot(slot.id);

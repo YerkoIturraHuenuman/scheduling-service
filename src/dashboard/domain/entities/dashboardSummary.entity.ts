@@ -5,26 +5,11 @@ export type LostReason =
   | 'released_slot_not_recovered'
   | 'recovered_slot';
 
-export const LOST_REASONS: LostReason[] = [
-  'no_show',
-  'late_cancellation',
-  'cancelled_no_notice_data',
-  'released_slot_not_recovered',
-  'recovered_slot',
-];
-
 export interface LostCase {
   status: string;
   hasSlot: boolean;
   slotStatus: string | null;
   hasCancelTransition: boolean;
-}
-
-export function classifyLostReason(a: LostCase): LostReason {
-  if (a.status === 'no_show') return 'no_show';
-  if (a.slotStatus === 'recovered') return 'recovered_slot';
-  if (a.hasSlot) return 'released_slot_not_recovered';
-  return a.hasCancelTransition ? 'late_cancellation' : 'cancelled_no_notice_data';
 }
 
 export interface LostAppointment {
@@ -92,8 +77,4 @@ export interface OfferHistory {
   answeredAt: Date | null;
   answeredBy: { id: string; name: string } | null;
   slot: { startsAt: Date; room: string; professional: string; specialty: string };
-}
-
-export function ratio(part: number, total: number): number | null {
-  return total > 0 ? Math.round((part / total) * 1000) / 1000 : null;
 }
