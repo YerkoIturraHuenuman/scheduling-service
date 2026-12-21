@@ -1,91 +1,122 @@
 # scheduling-service
 
-Servicio núcleo del problema **No-show: cupos que no se pierden**. Maneja la agenda, los cupos liberados, la lista de espera y las ofertas. Es parte de un conjunto de 4 repositorios:
-
-| Repo | Rol | Base de datos |
+| | Dev | Contenedor |
 |---|---|---|
-| **scheduling-service** (este) | Reglas de negocio R1–R7, agenda, cupos, lista de espera, ofertas, panel | PostgreSQL |
-| notifications-service | Recordatorios priorizados por riesgo de inasistencia | PostgreSQL propia |
-| scheduling-bff | Un solo punto de entrada para el front; compone las llamadas a los dos servicios | **ninguna** |
-| scheduling-front | Interfaz de la secretaria y de la jefa (Next.js) | ninguna |
+| Puerto | 3001 | 4102 |
+| Base | PostgreSQL en `localhost:5432` | |
 
 ## Cómo ejecutarlo
 
-Requisitos: Node 24+, pnpm, Docker.
+Requisitos: Node 24, pnpm y Docker.
+
+**Primera vez.** Crea `.env`, levanta Postgres, aplica las migraciones y carga los datos:
 
 ```bash
 pnpm install
-pnpm bootstrap   # primera vez: .env, base y datos
-pnpm dev         # cada vez que se inicia
+pnpm bootstrap
 ```
 
-La API queda en http://localhost:3001 (docs en `/docs`). Toda ruta salvo `/health/*` exige `Authorization: Bearer` con el JWT firmado por el BFF; se verifica con la clave pública `JWT_PUBLIC_KEY` (y `JWT_PUBLIC_KEY_PREVIOUS` mientras se rota). Quien actúa sale del token y el panel de jefatura exige rol `manager`. `/docs` solo existe con `SWAGGER_ENABLED=true`.
-
-Todo en contenedores: `docker compose --profile seed run --rm seed && docker compose --profile app up --build`. La imagen aplica las migraciones al arrancar y escucha en el puerto 4102.
-
-Pruebas:
+**Desde la segunda vez.** Levanta Postgres y arranca en modo watch:
 
 ```bash
-pnpm test
-pnpm test:e2e
+pnpm dev
 ```
 
-`pnpm test` corre las pruebas unitarias con cobertura y falla si dominio, casos de uso, guardias, filtros y servicios bajan de 80 % (líneas, ramas, funciones y sentencias). Controladores y repositorios no cuentan en ese número: los cubre `pnpm test:e2e` contra Postgres real.
+## Scripts disponibles
 
-El servidor arranca con un **reloj simulado** (`REFERENCE_NOW=2026-12-16T12:00:00`): «hoy» es la fecha de referencia del paquete y el tiempo avanza normal. Con `REFERENCE_NOW` vacío usa la hora real de America/Santiago.
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev` | Postgres + `nest start --watch` |
+| `pnpm build` / `pnpm start` | Compila a `dist/` y lo ejecuta |
+| `pnpm lint` | Revisa tipos (`tsc --noEmit`) |
+| `pnpm test` | Pruebas unitarias con cobertura (mínimo 80 %) |
+| `pnpm test:e2e` | Pruebas e2e contra Postgres real |
+| `pnpm migration:run` / `migration:status` | Aplica / consulta migraciones (`prisma migrate deploy`) |
+| `pnpm migration:create` | Crea una migración vacía para editarla |
+| `pnpm seed` | Carga catálogos, agenda, lista de espera e historial desde `data/` |
+| `pnpm db:up` | Solo levanta Postgres |
+| `pnpm db:reset` | Borra la base y vuelve a cargar los datos |
 
-## Qué hace cada historia
+## Ejecutar con Docker
 
-| Historia | Endpoint | Reglas | Criterios |
-|---|---|---|---|
-| H1 Ver la agenda del día | `GET /api/v1/schedule?date&centerId` | R6, R7 | CA5 |
-| H2 Registrar llegó / no asistió / canceló | `PATCH /api/v1/appointments/:id/status` | R1, R2 | CA3, CA4 |
-| H3 A quién ofrecer un cupo, y por qué | `GET /api/v1/slots`, `GET /api/v1/slots/:id/candidates` | R2, R3, R4 | CA1 |
-| H4 Registrar la respuesta y pasar a la siguiente | `POST /api/v1/slots/:id/offers`, `POST /api/v1/offers/:id/response` | R5 | CA2 |
-| Acceso: validar código de personal | `POST /api/v1/users/verify-access-code` | — | — |
-| H5 Panel de jefatura | `GET /api/v1/dashboard/summary`, `GET /api/v1/dashboard/lost`, `GET /api/v1/dashboard/offers` | R2, R5 | extra |
+Alternativa a `pnpm dev`: la API y Postgres corren en contenedores, sin usar Node local. La API queda en el puerto 4102.
+
+1. Carga los datos iniciales:
+
+```bash
+docker compose --profile seed run --rm seed
+```
+
+2. Levanta la API:
+
+```bash
+docker compose --profile app up --build
+```
+
+## Variables de entorno
+
+Se validan al arrancar (`.env.example` trae todas).
+
+| Variable | Para qué |
+|---|---|
+| `PORT`, `NODE_ENV`, `LOG_LEVEL` | servidor y nivel de logs |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_MAX`, `DB_SSL` | conexión a Postgres |
+| `CORS_ORIGINS` | orígenes permitidos, separados por coma |
+| `JWT_PUBLIC_KEY`, `JWT_PUBLIC_KEY_PREVIOUS` | verificación del token del BFF; la segunda sirve mientras se rota la clave |
+| `REFERENCE_NOW` | reloj simulado; vacío usa la hora real de America/Santiago |
+| `SEED_STAFF_CODES` | códigos de personal del seed (en desarrollo hay valores por defecto) |
+| `SWAGGER_ENABLED` | publica `/docs` |
+
+`JWT_PUBLIC_KEY` la escribe `pnpm keys` desde `scheduling-bff`.
+
+## API
+
+Prefijo `/api/v1`. Todas las rutas, salvo `/health/live` y `/health/ready`, piden `Authorization: Bearer` con el token que firma el BFF. Quién actúa y su rol salen del token; el panel exige rol `manager`.
+
+| Historia | Ruta | Reglas |
+|---|---|---|
+| H1 Agenda del día | `GET /schedule?date&centerId` | R6, R7 |
+| H2 Llegó, no asistió, canceló | `PATCH /appointments/:id/status` | R1, R2 |
+| H3 A quién ofrecer un cupo | `GET /slots`, `GET /slots/:id/candidates` | R2, R3, R4 |
+| H4 Respuesta y siguiente persona | `POST /slots/:id/offers`, `POST /offers/:id/response` | R5 |
+| H5 Panel de jefatura | `GET /dashboard/summary`, `/dashboard/lost`, `/dashboard/offers` | R2, R5 |
+| Acceso del personal | `GET /users`, `POST /users/verify-access-code` | |
 
 ## Dónde está cada regla
 
 | Regla | Dónde |
 |---|---|
-| R1 estados | `src/schedule/domain/entities/appointment-status.ts` y `Appointment.transitionTo` |
-| R2 cupo liberado (≥ 60 min) | `src/schedule/domain/entities/slot.entity.ts` |
-| R3 orden de la lista | `src/waitlist/domain/entities/waitlist-entry.ts` (especificación) y `order_waitlist_idx` (ejecución en Postgres) |
-| R4 elegibilidad | `WaitlistRepository` (excluye a quien se cruza con el cupo) |
-| R5 ofertas | `src/offers/` y los triggers de la migración de ofertas |
-| R6 un box, una cita por hora | restricción `EXCLUDE USING gist` llamada `room_appointments_no_overlap` |
-| R7 riesgo de inasistencia | `src/schedule/domain/entities/no-show-risk.ts` |
+| R1 estados | `schedule/domain/entities/appointment-status.ts` y `Appointment.transitionTo` |
+| R2 cupo liberado (≥ 60 min) | `schedule/domain/entities/slot.entity.ts` |
+| R3 orden de la lista | `waitlist/domain/entities/waitlist-entry.ts` y el índice `order_waitlist_idx` |
+| R4 sin choque de horario | `WaitlistRepository` |
+| R5 ofertas | `offers/` y los triggers de la migración de ofertas |
+| R6 un box, una cita por hora | restricción `EXCLUDE USING gist` `room_appointments_no_overlap` |
+| R7 riesgo de inasistencia | `schedule/domain/entities/no-show-risk.ts` |
 
-## Arquitectura
+## Estructura
 
-Monolito modular por servicio, con capas hexagonales dentro de cada módulo (`domain` → `application` → `infrastructure`). Los módulos no importan carpetas internas de otros. El dominio no depende de Nest ni de la base de datos. Las constantes viven en carpetas `constants/` junto a cada capa, nunca al inicio de un archivo.
+```
+src/
+  schedule/ waitlist/ offers/ dashboard/ catalogs/ users/   un módulo por área
+    domain/           entidades, errores y puertos; no depende de nada
+    application/      casos de uso y DTOs; solo depende de domain
+    infrastructure/   controladores, repositorios y servicios
+  shared/             lo que usan 2 o más módulos (config, base de datos, guards, interceptores)
+prisma/               esquema y migraciones
+data/                 datos del seed
+test/                 pruebas e2e
+```
 
-Producción: configuración validada al arrancar (zod), esquema solo por migraciones de Prisma (`prisma migrate deploy`, nunca `db push`), transacciones Serializable con reintento, logs estructurados (pino) con id de petición, helmet, CORS por lista, límite de peticiones, health `live`/`ready`, Dockerfile multi-etapa sin root y verificación del JWT del BFF con clave pública (el núcleo no puede fabricar tokens).
+Reglas:
 
-## Decisiones
+- El dominio no depende de Nest ni de la base de datos.
+- Un módulo no importa carpetas internas de otro; lo compartido sube a `shared/`.
+- Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
+- Todo el acceso a datos es Prisma Client, sin SQL a mano. Las migraciones son la excepción: llevan lo que Prisma no modela (EXCLUDE, triggers, CHECK, columnas generadas, índices parciales).
+- El esquema cambia solo por migraciones (`migrate deploy`, nunca `db push`).
+- Los logs (pino) registran cada request, response y error, con los datos sensibles ocultos.
 
-- **Tiempos «de pared»**: el centro trabaja en una sola zona horaria, así que las columnas son `timestamp` sin zona y se leen/escriben como hora local del centro.
-- **R6 en la base**: la garantía contra dos citas en un box a la misma hora es una restricción `EXCLUDE`. Una validación en código tendría una carrera entre dos secretarias.
-- **R5 en la base**: triggers impiden `DELETE`, `TRUNCATE` y cambios a una oferta ya respondida; un índice único parcial impide dos ofertas pendientes del mismo cupo.
-- **Rechazo o no respuesta → siguiente automático** (CA2): al registrar la respuesta se crea la oferta para la siguiente persona; así quedan registradas las dos ofertas.
-- **Aceptar → cita nueva**: quien acepta recibe una cita `confirmed` (el paquete no dice qué estado lleva; se eligió confirmada porque la persona ya aceptó por teléfono) con el mismo profesional, box y horario; el cupo queda `recovered`.
-- **R1 estricta**: `arrived` solo se alcanza desde `confirmed`.
-- **R7**: cuenta días distintos con no_show entre `referencia − 90 días` y `referencia`, uniendo el historial importado y las citas de la agenda marcadas no_show.
-- **Datos**: todas las citas se asignan al centro `CEN-01`. El historial trae una fila exacta repetida (PAC-206, 2026-11-02): se descarta con `UNIQUE`. Los archivos de datos siguen en español porque son el paquete entregado; el seed los traduce a valores en inglés.
-- **Catálogos N°231**: se cargan las listas oficiales completas y las tablas referencian esos códigos.
-- **Todo el acceso a datos es Prisma Client, sin SQL escrito a mano.** Las migraciones son la única excepción, porque llevan lo que Prisma no modela (EXCLUDE, triggers, CHECK, columnas generadas, índices parciales).
-- **Aislamiento Serializable**: `UnitOfWork.run` reintenta hasta 6 veces si Postgres aborta una de dos operaciones que se pisan; si aun así no cabe, responde 409. Las escrituras críticas además son condicionales.
-- **Errores de base**: Prisma los envuelve de formas distintas; `postgresError` los reduce al SQLSTATE para responder 409/422 en vez de 500.
+## Nombres en la base
 
-## Convención de nombres en la base
-
-Toda clave primaria se llama `id_<tabla en singular>` (`id_user`, `id_role`, `id_slot`) y toda clave foránea lleva el mismo nombre que la clave a la que apunta (`users.id_role` → `roles.id_role`). Si una tabla apunta dos veces a la misma, se agrega el papel: `id_user_offered_by`, `id_user_answered_by`, `id_appointment_recovered`. Los roles son un catálogo numérico: `1 = secretary`, `2 = manager`. El código en TypeScript y la API siguen usando `id` y `code`; Prisma hace la traducción con `@map`.
-
-## Qué quedó fuera
-
-Login real con contraseña, envío real de llamadas o mensajes, integración con la ficha clínica y eventos entre servicios (la coordinación es HTTP síncrona).
-
-## Cómo usé y validé la IA
-
-Construido con Claude Code, trabajando por historias. La IA propuso la arquitectura y escribió código y pruebas; yo fijé el alcance, las decisiones de arquitectura (microservicios, BFF sin base de datos) y revisé cada decisión de negocio. Cada regla tiene prueba unitaria, los criterios CA1–CA5 se ejecutan contra Postgres real con los datos del paquete (`pnpm test:e2e`) y los casos adicionales de `ejemplos_aceptacion.json` están cubiertos.
+Clave primaria `id_<tabla en singular>`; las claves foráneas llevan el mismo nombre que la clave a la que apuntan. Si una tabla apunta dos veces a la misma, se agrega el papel (`id_user_offered_by`). El código y la API usan `id`; Prisma traduce con `@map`.
