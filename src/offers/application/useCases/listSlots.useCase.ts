@@ -3,6 +3,7 @@ import { ClockPort } from '@/shared/application/ports/clock.port';
 import { ReadSlotsPort } from '../../domain/ports/readSlots.port';
 import { toSlotDto, SlotDto } from '../dto/slot.dto';
 import { ListSlotsQuery } from '../dto/listSlots.query';
+import { SlotFilterMapper } from '../mappers/slotFilter.mapper';
 
 @Injectable()
 export class ListSlotsUseCase {
@@ -13,7 +14,7 @@ export class ListSlotsUseCase {
 
   async execute(q: ListSlotsQuery): Promise<SlotDto[]> {
     const now = this.clock.now();
-    const slots = await this.slots.list({ centerId: q.centerId, status: q.status });
+    const slots = await this.slots.list(SlotFilterMapper.toModel(q));
     return slots.map((c) => toSlotDto(c, now));
   }
 }

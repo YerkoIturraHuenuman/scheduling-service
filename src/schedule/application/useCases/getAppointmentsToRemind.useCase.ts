@@ -5,6 +5,7 @@ import { NoShowRiskRules } from '../../domain/rules/noShowRisk.rules';
 import { ScheduleQueryPort } from '../../domain/ports/scheduleQuery.port';
 import { AttendanceHistoryPort } from '../../domain/ports/attendanceHistory.port';
 import { ReminderCandidatesQuery, AppointmentToRemindDto } from '../dto/reminderCandidates.dto';
+import { RemindersFilterMapper } from '../mappers/remindersFilter.mapper';
 
 @Injectable()
 export class GetAppointmentsToRemindUseCase {
@@ -15,8 +16,9 @@ export class GetAppointmentsToRemindUseCase {
   ) {}
 
   async execute(q: ReminderCandidatesQuery): Promise<AppointmentToRemindDto[]> {
+    const filter = RemindersFilterMapper.toModel(q);
     const now = this.clock.now();
-    const appointments = (await this.schedule.dayAppointments(q.centerId, q.date)).filter(
+    const appointments = (await this.schedule.dayAppointments(filter.centerId, filter.date)).filter(
       (c) => c.status === 'scheduled' && c.startsAt.getTime() > now.getTime(),
     );
     const { from, to } = NoShowRiskRules.riskWindow(now);

@@ -6,8 +6,7 @@ import { ScheduleQueryPort } from '../../domain/ports/scheduleQuery.port';
 import { AttendanceHistoryPort } from '../../domain/ports/attendanceHistory.port';
 import { DailyScheduleDto, ScheduleRoomDto } from '../dto/dailySchedule.dto';
 import { GetScheduleQuery } from '../dto/getSchedule.query';
-
-const DEFAULT_PAGE_SIZE = 12;
+import { ScheduleFilterMapper } from '../mappers/scheduleFilter.mapper';
 
 @Injectable()
 export class GetDailyScheduleUseCase {
@@ -19,15 +18,8 @@ export class GetDailyScheduleUseCase {
 
   async execute(query: GetScheduleQuery): Promise<DailyScheduleDto> {
     const now = this.clock.now();
-    const offset = query.cursor ? Number.parseInt(query.cursor, 10) : 0;
-    const page = await this.schedule.schedulePage({
-      centerId: query.centerId,
-      date: query.date,
-      professionalId: query.professionalId,
-      status: query.status,
-      offset,
-      limit: query.limit ?? DEFAULT_PAGE_SIZE,
-    });
+    const filter = ScheduleFilterMapper.toModel(query);
+    const page = await this.schedule.schedulePage(filter);
 
     const { from, to } = NoShowRiskRules.riskWindow(now);
     const patients = [...new Set(page.appointments.map((c) => c.patientId))];
@@ -66,8 +58,8 @@ export class GetDailyScheduleUseCase {
     }
 
     return {
-      date: query.date,
-      centerId: query.centerId,
+      date: filter.date,
+      centerId: filter.centerId,
       referenceDate: toLocalIso(now),
       summary: page.summary,
       rooms: [...rooms.values()],

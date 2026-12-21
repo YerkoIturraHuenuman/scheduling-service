@@ -100,7 +100,7 @@ Prefijo `/api/v1`. Todas las rutas, salvo `/health/live` y `/health/ready`, pide
 src/
   schedule/ waitlist/ offers/ dashboard/ catalogs/ users/   un módulo por área
     domain/           entities (modelos), rules (reglas de negocio), errors y ports; no depende de nada
-    application/      casos de uso y DTOs; solo depende de domain
+    application/      casos de uso, DTOs y mappers (DTO → modelo); solo depende de domain
     infrastructure/   controladores, repositorios y servicios
   shared/             lo que usan 2 o más módulos (config, base de datos, guards, interceptores)
 prisma/               esquema y migraciones
@@ -111,6 +111,7 @@ test/                 pruebas e2e
 Reglas:
 
 - El dominio no depende de Nest ni de la base de datos.
+- El controlador recibe un DTO, el caso de uso lo convierte a un modelo con un mapper y de ahí para adentro trabaja con modelos.
 - Un módulo no importa carpetas internas de otro; lo compartido sube a `shared/`.
 - Las constantes van en carpetas `constants/`, nunca al inicio de un archivo.
 - Todo el acceso a datos es Prisma Client, sin SQL a mano. Las migraciones son la excepción: llevan lo que Prisma no modela (EXCLUDE, triggers, CHECK, columnas generadas, índices parciales).
