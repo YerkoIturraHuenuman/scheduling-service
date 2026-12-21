@@ -3,6 +3,7 @@ import { toLocalIso } from '@/shared/application/dto/localTime';
 import { ClockPort } from '@/shared/application/ports/clock.port';
 import { DashboardQueryPort } from '../../domain/ports/dashboardQuery.port';
 import { DashboardQuery, DashboardSummaryDto } from '../dto/dashboard.dto';
+import { DashboardFilterMapper } from '../mappers/dashboardFilter.mapper';
 
 @Injectable()
 export class GetDashboardSummaryUseCase {
@@ -11,9 +12,10 @@ export class GetDashboardSummaryUseCase {
     private readonly clock: ClockPort,
   ) {}
 
-  async execute(q: DashboardQuery): Promise<DashboardSummaryDto> {
+  async execute(query: DashboardQuery): Promise<DashboardSummaryDto> {
+    const period = DashboardFilterMapper.toPeriod(query);
     const now = this.clock.now();
-    const summary = await this.dashboard.summary({ centerId: q.centerId, from: q.from, to: q.to }, now);
-    return { centerId: q.centerId, period: { from: q.from, to: q.to }, referenceDate: toLocalIso(now), ...summary };
+    const summary = await this.dashboard.summary(period, now);
+    return { centerId: period.centerId, period: { from: period.from, to: period.to }, referenceDate: toLocalIso(now), ...summary };
   }
 }

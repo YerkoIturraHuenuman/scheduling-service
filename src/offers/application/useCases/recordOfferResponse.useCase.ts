@@ -11,6 +11,7 @@ import { SlotRecoveryPort } from '../../domain/ports/slotRecovery.port';
 import { toSlotDto } from '../dto/slot.dto';
 import { toOfferDto, RecordResponseBody, RecordedResponseDto } from '../dto/offer.dto';
 import { OfferSlotUseCase } from './offerSlot.useCase';
+import { OfferAnswerMapper } from '../mappers/offerAnswer.mapper';
 
 @Injectable()
 export class RecordOfferResponseUseCase {
@@ -24,6 +25,7 @@ export class RecordOfferResponseUseCase {
   ) {}
 
   async execute(offerId: number, body: RecordResponseBody, userId: string): Promise<RecordedResponseDto> {
+    const answer = OfferAnswerMapper.toModel(body);
     return this.unitOfWork.run(async () => {
       const known = await this.offers.get(offerId);
       if (!known) throw new OfferNotFoundError(offerId);
@@ -33,7 +35,7 @@ export class RecordOfferResponseUseCase {
       if (offer.response !== 'pending') throw new OfferAlreadyAnsweredError(offer.id, offer.response);
 
       const now = this.clock.now();
-      const effect = OfferRules.responseEffect(body.response);
+      const effect = OfferRules.responseEffect(answer.response);
       let createdAppointment: { id: string } | null = null;
       let nextOffer = null;
 
@@ -42,7 +44,7 @@ export class RecordOfferResponseUseCase {
           throw new SlotNotAvailableError(slot.id, slot.status === 'recovered' ? 'recovered' : 'expired');
         }
       }
-      const recorded = await this.offers.recordResponse(offer.id, body.response, now, userId);
+      const recorded = await this.offers.recordResponse(offer.id, answer.response, now, userId);
 
       if (effect === 'recover_slot') {
         const { appointmentId } = await this.recovery.recover({

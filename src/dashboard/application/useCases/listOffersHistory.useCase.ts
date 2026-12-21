@@ -3,25 +3,21 @@ import { PageDto } from '@/shared/application/dto/page.dto';
 import { toLocalIso } from '@/shared/application/dto/localTime';
 import { DashboardQueryPort } from '../../domain/ports/dashboardQuery.port';
 import { OffersHistoryQuery, OfferHistoryDto } from '../dto/dashboard.dto';
+import { DashboardFilterMapper } from '../mappers/dashboardFilter.mapper';
 
 @Injectable()
 export class ListOffersHistoryUseCase {
   constructor(private readonly dashboard: DashboardQueryPort) {}
 
-  async execute(q: OffersHistoryQuery): Promise<PageDto<OfferHistoryDto>> {
-    const page = q.page ?? 1;
-    const pageSize = q.pageSize ?? 20;
-    const { items, total } = await this.dashboard.offersHistory(
-      { centerId: q.centerId, from: q.from, to: q.to, response: q.response, search: q.search },
-      pageSize,
-      (page - 1) * pageSize,
-    );
+  async execute(query: OffersHistoryQuery): Promise<PageDto<OfferHistoryDto>> {
+    const { page, pageSize, ...period } = DashboardFilterMapper.toOffersFilter(query);
+    const { items, total } = await this.dashboard.offersHistory(period, pageSize, (page - 1) * pageSize);
     return {
-      items: items.map((o) => ({
-        ...o,
-        offeredAt: toLocalIso(o.offeredAt),
-        answeredAt: o.answeredAt && toLocalIso(o.answeredAt),
-        slot: { ...o.slot, startsAt: toLocalIso(o.slot.startsAt) },
+      items: items.map((offer) => ({
+        ...offer,
+        offeredAt: toLocalIso(offer.offeredAt),
+        answeredAt: offer.answeredAt && toLocalIso(offer.answeredAt),
+        slot: { ...offer.slot, startsAt: toLocalIso(offer.slot.startsAt) },
       })),
       total,
       page,
