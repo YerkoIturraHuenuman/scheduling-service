@@ -35,7 +35,8 @@ pnpm dev
 | `pnpm migration:create` | Crea una migración vacía para editarla |
 | `pnpm seed` | Carga catálogos, agenda, lista de espera e historial desde `data/` |
 | `pnpm db:up` | Solo levanta Postgres |
-| `pnpm db:reset` | Borra la base y vuelve a cargar los datos |
+| `pnpm db:reset:local` | Borra la base y vuelve a cargar los datos, desde el código fuente |
+| `pnpm db:reset` | Lo mismo, con el código compilado; es el que corre el despliegue |
 
 ## Ejecutar con Docker
 
