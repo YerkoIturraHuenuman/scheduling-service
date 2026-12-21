@@ -1,16 +1,17 @@
-# Postgres de desarrollo + (opcional) la API en contenedor.
-#   docker compose up -d postgres               -> solo la base (pnpm start:dev corre en tu máquina)
-#   docker compose --profile app up --build     -> base + migraciones + API
-#   docker compose --profile seed run --rm seed -> carga los CSV del paquete de datos
-name: agenda-service
+name: scheduling-service
 
 x-api-env: &api-env
   NODE_ENV: production
+  PORT: 4102
   DB_HOST: postgres
   DB_PORT: 5432
-  DB_USER: ${DB_USER:-agenda}
-  DB_PASSWORD: ${DB_PASSWORD:-agenda_dev}
-  DB_NAME: ${DB_NAME:-agenda}
+  DB_USER: ${DB_USER:-scheduling}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+  DB_NAME: ${DB_NAME:-schedule}
+  SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+  JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?set JWT_PUBLIC_KEY}
+  JWT_PUBLIC_KEY_PREVIOUS: ${JWT_PUBLIC_KEY_PREVIOUS:-}
+  SEED_STAFF_CODES: ${SEED_STAFF_CODES:-}
   CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
   REFERENCE_NOW: ${REFERENCE_NOW:-2026-12-16T12:00:00}
 
@@ -19,13 +20,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-agenda}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-agenda_dev}
-      POSTGRES_DB: ${DB_NAME:-agenda}
+      POSTGRES_USER: ${DB_USER:-scheduling}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-schedule}
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
-      - agenda_pgdata:/var/lib/postgresql/data
+      - schedule_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -33,10 +34,9 @@ services:
       retries: 10
 
   migrate:
-    profiles: ["app", "seed"]
-    build:
-      context: .
-      target: migrate
+    profiles: ["seed"]
+    build: .
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     environment: *api-env
     depends_on:
       postgres: { condition: service_healthy }
@@ -54,12 +54,10 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "${PORT:-3001}:3001"
-    environment:
-      <<: *api-env
-      PORT: 3001
+      - "${PORT:-3001}:4102"
+    environment: *api-env
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
 
 volumes:
-  agenda_pgdata:
+  schedule_pgdata:
