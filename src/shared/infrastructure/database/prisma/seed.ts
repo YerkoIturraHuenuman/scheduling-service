@@ -3,12 +3,12 @@ import { validateEnv } from '@/shared/infrastructure/config/env';
 import { PrismaClient } from './generated/client';
 import { SEEDERS } from '../../constants/seed.constants';
 
-export async function seedAll(prisma: PrismaClient, log: (msg: string) => void = console.log): Promise<void> {
+export async function seedAll(prisma: PrismaClient, log: (message: string) => void = console.log): Promise<void> {
   await prisma.$transaction(
-    async (tx) => {
+    async (transaction) => {
       for (const seeder of SEEDERS) {
-        const n = await seeder.run(tx);
-        log(`seed ${seeder.name}: ${n} rows`);
+        const insertedCount = await seeder.run(transaction);
+        log(`seed ${seeder.name}: ${insertedCount} rows`);
       }
     },
     { timeout: 120_000, maxWait: 10_000 },
@@ -26,7 +26,6 @@ export function createCliPrisma(overrides: Partial<NodeJS.ProcessEnv> = {}): Pri
       host: env.DB_HOST,
       port: env.DB_PORT,
       user: env.DB_USER,
-      password: env.DB_PASSWORD,
       database: env.DB_NAME,
       max: 2,
       ssl: env.DB_SSL ? { rejectUnauthorized: false } : false,
@@ -44,8 +43,8 @@ async function main(): Promise<void> {
 }
 
 if (require.main === module) {
-  main().catch((err) => {
-    console.error(err);
+  main().catch((error) => {
+    console.error(error);
     process.exit(1);
   });
 }
