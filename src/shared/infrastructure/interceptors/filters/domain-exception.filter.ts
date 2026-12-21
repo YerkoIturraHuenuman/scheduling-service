@@ -1,17 +1,7 @@
-import { errorDePostgres } from '@/shared/infrastructure/database/prisma/errores-bd';
+import { postgresError } from '@/shared/infrastructure/database/prisma/db-errors';
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Response } from 'express';
-
-/**
- * Los errores de dominio son clases propias de cada módulo con `kind` y `code`
- * (el dominio no depende de Nest). Aquí se traducen a HTTP.
- */
-const STATUS_BY_KIND: Record<string, number> = {
-  not_found: HttpStatus.NOT_FOUND,
-  conflict: HttpStatus.CONFLICT,
-  unprocessable: HttpStatus.UNPROCESSABLE_ENTITY,
-  invalid: HttpStatus.BAD_REQUEST,
-};
+import { STATUS_BY_KIND } from '../../constants/domain-exception.filter.constants';
 
 @Catch()
 export class DomainExceptionFilter implements ExceptionFilter {
@@ -24,7 +14,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     if (err?.kind && STATUS_BY_KIND[err.kind]) {
       res.status(STATUS_BY_KIND[err.kind]).json({
         statusCode: STATUS_BY_KIND[err.kind],
-        code: err.code ?? 'ERROR_DE_DOMINIO',
+        code: err.code ?? 'ERROR_DOMAIN',
         message: err.message,
         details: err.details,
       });
@@ -37,18 +27,17 @@ export class DomainExceptionFilter implements ExceptionFilter {
       const message = typeof body === 'string' ? body : (body as any).message;
       res.status(status).json({
         statusCode: status,
-        code: status === 400 ? 'SOLICITUD_INVALIDA' : 'ERROR_HTTP',
+        code: (typeof body === 'object' && (body as { code?: string }).code) || (status === 400 ? 'INVALID_REQUEST' : 'ERROR_HTTP'),
         message,
       });
       return;
     }
 
-    // Violaciones de restricciones de Postgres que el dominio no anticipó
-    const pg = errorDePostgres(exception);
+    const pg = postgresError(exception);
     if (pg?.code === '23P01' || pg?.code === '23505') {
       res.status(HttpStatus.CONFLICT).json({
         statusCode: 409,
-        code: 'CONFLICTO_DE_DATOS',
+        code: 'DATA_CONFLICT',
         message: 'La operación choca con datos existentes (box ocupado u oferta duplicada).',
         details: { constraint: pg.constraint },
       });
@@ -57,7 +46,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     if (pg?.code === '40001' || pg?.code === '40P01') {
       res.status(HttpStatus.CONFLICT).json({
         statusCode: 409,
-        code: 'CONFLICTO_DE_CONCURRENCIA',
+        code: 'CONCURRENCY_CONFLICT',
         message: 'Otra operación modificó lo mismo al mismo tiempo. Vuelve a intentarlo.',
       });
       return;
@@ -65,7 +54,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     if (pg?.code === '23000') {
       res.status(HttpStatus.CONFLICT).json({
         statusCode: 409,
-        code: 'REGISTRO_INMUTABLE',
+        code: 'IMMUTABLE_RECORD',
         message: 'Ese registro es parte del historial y no se puede borrar ni modificar.',
       });
       return;
@@ -73,7 +62,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     if (pg?.code === '23503') {
       res.status(HttpStatus.UNPROCESSABLE_ENTITY).json({
         statusCode: 422,
-        code: 'REFERENCIA_INVALIDA',
+        code: 'INVALID_REFERENCE',
         message: 'Una referencia no existe (usuario, centro, profesional u otro).',
         details: { constraint: pg.constraint },
       });
@@ -83,7 +72,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: 500,
-      code: 'ERROR_INTERNO',
+      code: 'ERROR_INTERNAL',
       message: 'Error interno del servidor',
     });
   }
