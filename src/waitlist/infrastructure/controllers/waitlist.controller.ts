@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ListWaitlistQuery } from '../../application/dto/list-waitlist.dto';
-import { ListWaitlistUseCase } from '../../application/use-cases/list-waitlist.use-case';
+import { ListWaitlistQuery } from '../../application/dto/listWaitlist.dto';
+import { ListWaitlistUseCase } from '../../application/useCases/listWaitlist.useCase';
 
 @ApiTags('waitlist')
 @Controller('waitlist')

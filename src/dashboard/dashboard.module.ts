@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ListOffersHistoryUseCase } from './application/use-cases/list-offers-history.use-case';
-import { ListLostAppointmentsUseCase } from './application/use-cases/list-lost-appointments.use-case';
-import { GetDashboardSummaryUseCase } from './application/use-cases/get-dashboard-summary.use-case';
-import { DashboardQueryPort } from './domain/ports/dashboard-query.port';
+import { ListOffersHistoryUseCase } from './application/useCases/listOffersHistory.useCase';
+import { ListLostAppointmentsUseCase } from './application/useCases/listLostAppointments.useCase';
+import { GetDashboardSummaryUseCase } from './application/useCases/getDashboardSummary.useCase';
+import { DashboardQueryPort } from './domain/ports/dashboardQuery.port';
 import { DashboardController } from './infrastructure/controllers/dashboard.controller';
-import { DashboardQueryRepository } from './infrastructure/repositories/dashboard-query.repository';
+import { DashboardQueryRepository } from './infrastructure/repositories/dashboardQuery.repository';
 
 @Module({
   controllers: [DashboardController],

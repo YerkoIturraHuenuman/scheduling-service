@@ -2,9 +2,9 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '@/shared/infrastructure/interceptors/guards/roles.decorator';
 import { LostAppointmentsQuery, OffersHistoryQuery, DashboardQuery } from '../../application/dto/dashboard.dto';
-import { ListLostAppointmentsUseCase } from '../../application/use-cases/list-lost-appointments.use-case';
-import { ListOffersHistoryUseCase } from '../../application/use-cases/list-offers-history.use-case';
-import { GetDashboardSummaryUseCase } from '../../application/use-cases/get-dashboard-summary.use-case';
+import { ListLostAppointmentsUseCase } from '../../application/useCases/listLostAppointments.useCase';
+import { ListOffersHistoryUseCase } from '../../application/useCases/listOffersHistory.useCase';
+import { GetDashboardSummaryUseCase } from '../../application/useCases/getDashboardSummary.useCase';
 
 @ApiTags('dashboard')
 @Roles('manager')

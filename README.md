@@ -86,13 +86,13 @@ Prefijo `/api/v1`. Todas las rutas, salvo `/health/live` y `/health/ready`, pide
 
 | Regla | Dónde |
 |---|---|
-| R1 estados | `schedule/domain/entities/appointment-status.ts` y `Appointment.transitionTo` |
+| R1 estados | `schedule/domain/entities/appointmentStatus.ts` y `Appointment.transitionTo` |
 | R2 cupo liberado (≥ 60 min) | `schedule/domain/entities/slot.entity.ts` |
-| R3 orden de la lista | `waitlist/domain/entities/waitlist-entry.ts` y el índice `order_waitlist_idx` |
+| R3 orden de la lista | `waitlist/domain/entities/waitlistEntry.ts` y el índice `order_waitlist_idx` |
 | R4 sin choque de horario | `WaitlistRepository` |
 | R5 ofertas | `offers/` y los triggers de la migración de ofertas |
 | R6 un box, una cita por hora | restricción `EXCLUDE USING gist` `room_appointments_no_overlap` |
-| R7 riesgo de inasistencia | `schedule/domain/entities/no-show-risk.ts` |
+| R7 riesgo de inasistencia | `schedule/domain/entities/noShowRisk.ts` |
 
 ## Estructura
 

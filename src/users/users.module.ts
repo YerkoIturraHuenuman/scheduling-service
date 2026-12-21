@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { AccessCodeHasherPort } from '@/shared/application/ports/access-code-hasher.port';
-import { ScryptAccessCodeHasher } from '@/shared/infrastructure/services/scrypt-access-code-hasher';
-import { ListUsersUseCase } from './application/use-cases/list-users.use-case';
-import { VerifyAccessCodeUseCase } from './application/use-cases/verify-access-code.use-case';
-import { UsersRepositoryPort } from './domain/ports/users-repository.port';
+import { AccessCodeHasherPort } from '@/shared/application/ports/accessCodeHasher.port';
+import { ScryptAccessCodeHasher } from '@/shared/infrastructure/services/scryptAccessCodeHasher';
+import { ListUsersUseCase } from './application/useCases/listUsers.useCase';
+import { VerifyAccessCodeUseCase } from './application/useCases/verifyAccessCode.useCase';
+import { UsersRepositoryPort } from './domain/ports/usersRepository.port';
 import { UsersController } from './infrastructure/controllers/users.controller';
 import { UsersRepository } from './infrastructure/repositories/users.repository';
 

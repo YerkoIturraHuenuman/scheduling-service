@@ -1,5 +1,5 @@
-import { OfferSlot, slotIsOfferable } from '../../domain/entities/offer-slot.entity';
-import { toLocalIso } from '@/shared/application/dto/local-time';
+import { OfferSlot, slotIsOfferable } from '../../domain/entities/offerSlot.entity';
+import { toLocalIso } from '@/shared/application/dto/localTime';
 
 export interface SlotDto {
   id: number;

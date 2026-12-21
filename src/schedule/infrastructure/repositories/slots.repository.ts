@@ -2,20 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import type { Slot as SlotRow } from '@/shared/infrastructure/database/prisma/generated/client';
 import { Slot, NewSlot } from '../../domain/entities/slot.entity';
-import { SlotsRepositoryPort } from '../../domain/ports/slots-repository.port';
+import { SlotsRepositoryPort } from '../../domain/ports/slotsRepository.port';
 
-const map = (r: SlotRow): Slot => ({
-  id: Number(r.id),
-  appointmentId: r.appointmentId,
-  centerId: r.centerId,
-  professionalId: r.professionalId,
-  room: r.room,
-  specialtyCode: r.specialtyCode,
-  startsAt: r.startsAt,
-  endsAt: r.endsAt,
-  status: r.status as Slot['status'],
-  releasedAt: r.releasedAt,
-  releasedBy: r.releasedBy,
+const toSlot = (row: SlotRow): Slot => ({
+  id: Number(row.id),
+  appointmentId: row.appointmentId,
+  centerId: row.centerId,
+  professionalId: row.professionalId,
+  room: row.room,
+  specialtyCode: row.specialtyCode,
+  startsAt: row.startsAt,
+  endsAt: row.endsAt,
+  status: row.status as Slot['status'],
+  releasedAt: row.releasedAt,
+  releasedBy: row.releasedBy,
 });
 
 @Injectable()
@@ -26,7 +26,7 @@ export class SlotsRepository extends SlotsRepositoryPort {
 
   async getForUpdate(slotId: number): Promise<Slot | null> {
     const row = await this.db.client.slot.findUnique({ where: { id: BigInt(slotId) } });
-    return row ? map(row) : null;
+    return row ? toSlot(row) : null;
   }
 
   async markRecovered(slotId: number, appointmentId: string, at: Date): Promise<void> {
@@ -50,6 +50,6 @@ export class SlotsRepository extends SlotsRepositoryPort {
         releasedBy,
       },
     });
-    return map(row);
+    return toSlot(row);
   }
 }

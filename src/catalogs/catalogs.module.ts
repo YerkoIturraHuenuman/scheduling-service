@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { GetNowUseCase } from './application/use-cases/get-now.use-case';
-import { ListCentersUseCase } from './application/use-cases/list-centers.use-case';
-import { ListSpecialtiesUseCase } from './application/use-cases/list-specialties.use-case';
-import { CatalogsRepositoryPort } from './domain/ports/catalogs-repository.port';
+import { GetNowUseCase } from './application/useCases/getNow.useCase';
+import { ListCentersUseCase } from './application/useCases/listCenters.useCase';
+import { ListSpecialtiesUseCase } from './application/useCases/listSpecialties.useCase';
+import { CatalogsRepositoryPort } from './domain/ports/catalogsRepository.port';
 import { CatalogsController } from './infrastructure/controllers/catalogs.controller';
 import { CatalogsRepository } from './infrastructure/repositories/catalogs.repository';
 

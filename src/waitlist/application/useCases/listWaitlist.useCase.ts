@@ -1,0 +1,21 @@
+import { Injectable } from '@nestjs/common';
+import { PageDto } from '@/shared/application/dto/page.dto';
+import { WaitlistEntry } from '../../domain/entities/waitlistEntry';
+import { WaitlistRepositoryPort } from '../../domain/ports/waitlistRepository.port';
+import { ListWaitlistQuery } from '../dto/listWaitlist.dto';
+
+@Injectable()
+export class ListWaitlistUseCase {
+  constructor(private readonly waitlist: WaitlistRepositoryPort) {}
+
+  async execute(q: ListWaitlistQuery): Promise<PageDto<WaitlistEntry>> {
+    const pageSize = q.pageSize ?? 25;
+    const page = q.page ?? 1;
+    const { items, total } = await this.waitlist.list(
+      { centerId: q.centerId, specialtyCode: q.specialtyCode },
+      pageSize,
+      (page - 1) * pageSize,
+    );
+    return { items, total, page, pageSize };
+  }
+}

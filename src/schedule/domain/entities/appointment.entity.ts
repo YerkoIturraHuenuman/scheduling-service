@@ -1,6 +1,6 @@
-import { InvalidTransitionError } from '../errors/invalid-transition.error';
+import { InvalidTransitionError } from '../errors/invalidTransition.error';
 import { cancellationReleasesSlot } from './slot.entity';
-import { canTransition, allowedTransitions } from './appointment-status';
+import { canTransition, allowedTransitions } from './appointmentStatus';
 import { APPOINTMENT_STATUSES } from '../constants/appointment.entity.constants';
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 

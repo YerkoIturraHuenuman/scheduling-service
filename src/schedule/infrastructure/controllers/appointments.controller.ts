@@ -1,9 +1,9 @@
 import { Body, Controller, HttpCode, Param, Patch } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
-import { ChangeStatusBody, StatusChangeDto } from '../../application/dto/change-status.dto';
-import { ChangeAppointmentStatusUseCase } from '../../application/use-cases/change-appointment-status.use-case';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
+import { ChangeStatusBody, StatusChangeDto } from '../../application/dto/changeStatus.dto';
+import { ChangeAppointmentStatusUseCase } from '../../application/useCases/changeAppointmentStatus.useCase';
 
 @ApiTags('appointments')
 @Controller('appointments')

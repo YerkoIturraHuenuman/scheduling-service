@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { User } from '../../domain/entities/user.entity';
-import { UsersRepositoryPort } from '../../domain/ports/users-repository.port';
+import { UsersRepositoryPort } from '../../domain/ports/usersRepository.port';
 
 @Injectable()
 export class UsersRepository extends UsersRepositoryPort {
@@ -15,7 +15,7 @@ export class UsersRepository extends UsersRepositoryPort {
       include: { role: true },
       orderBy: [{ roleId: 'asc' }, { name: 'asc' }],
     });
-    return rows.map((u) => ({ id: u.id, name: u.name, role: u.role.name as User['role'], centerId: u.centerId }));
+    return rows.map((user) => ({ id: user.id, name: user.name, role: user.role.name as User['role'], centerId: user.centerId }));
   }
 
   async listCredentials(): Promise<{ user: User; accessCodeHash: string | null }[]> {

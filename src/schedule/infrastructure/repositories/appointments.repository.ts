@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { Appointment, AppointmentStatus } from '../../domain/entities/appointment.entity';
-import { InvalidTransitionError } from '../../domain/errors/invalid-transition.error';
-import { AppointmentsRepositoryPort } from '../../domain/ports/appointments-repository.port';
+import { InvalidTransitionError } from '../../domain/errors/invalidTransition.error';
+import { AppointmentsRepositoryPort } from '../../domain/ports/appointmentsRepository.port';
 
 @Injectable()
 export class AppointmentsRepository extends AppointmentsRepositoryPort {
@@ -11,9 +11,9 @@ export class AppointmentsRepository extends AppointmentsRepositoryPort {
   }
 
   async getForUpdate(appointmentId: string): Promise<Appointment | null> {
-    const c = await this.db.client.appointment.findUnique({ where: { id: appointmentId } });
-    return c
-      ? new Appointment(c.id, c.centerId, c.professionalId, c.room, c.specialtyCode, c.patientId, c.startsAt, c.durationMin, c.status as AppointmentStatus)
+    const row = await this.db.client.appointment.findUnique({ where: { id: appointmentId } });
+    return row
+      ? new Appointment(row.id, row.centerId, row.professionalId, row.room, row.specialtyCode, row.patientId, row.startsAt, row.durationMin, row.status as AppointmentStatus)
       : null;
   }
 
@@ -29,31 +29,31 @@ export class AppointmentsRepository extends AppointmentsRepositoryPort {
   }
 
   async findAppointmentOverlaps(patientId: string, startsAt: Date, endsAt: Date): Promise<string | null> {
-    const c = await this.db.client.appointment.findFirst({
+    const row = await this.db.client.appointment.findFirst({
       where: { patientId, status: { not: 'cancelled' }, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
       orderBy: { startsAt: 'asc' },
       select: { id: true },
     });
-    return c?.id ?? null;
+    return row?.id ?? null;
   }
 
-  async createFromSlot(d: Parameters<AppointmentsRepositoryPort['createFromSlot']>[0]): Promise<string> {
-    const c = await this.db.client.appointment.create({
+  async createFromSlot(recovery: Parameters<AppointmentsRepositoryPort['createFromSlot']>[0]): Promise<string> {
+    const row = await this.db.client.appointment.create({
       data: {
-        centerId: d.centerId,
-        professionalId: d.professionalId,
-        room: d.room,
-        specialtyCode: d.specialtyCode,
-        consultationTypeCode: d.consultationTypeCode,
-        patientId: d.patientId,
-        identifierType: d.identifierType,
-        startsAt: d.startsAt,
-        durationMin: d.durationMin,
+        centerId: recovery.centerId,
+        professionalId: recovery.professionalId,
+        room: recovery.room,
+        specialtyCode: recovery.specialtyCode,
+        consultationTypeCode: recovery.consultationTypeCode,
+        patientId: recovery.patientId,
+        identifierType: recovery.identifierType,
+        startsAt: recovery.startsAt,
+        durationMin: recovery.durationMin,
         status: 'confirmed',
         origin: 'recovered_slot',
       },
       select: { id: true },
     });
-    return c.id;
+    return row.id;
   }
 }
