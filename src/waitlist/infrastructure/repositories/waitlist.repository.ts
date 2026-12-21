@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { toLocalDate } from '@/shared/application/dto/local-time';
+import { toLocalDate } from '@/shared/application/dto/localTime';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import type { Waitlist as WaitlistRow, Prisma } from '@/shared/infrastructure/database/prisma/generated/client';
-import { WaitlistEntry } from '../../domain/entities/waitlist-entry';
-import { CandidatesCriteria, WaitlistRepositoryPort } from '../../domain/ports/waitlist-repository.port';
+import { WaitlistEntry } from '../../domain/entities/waitlistEntry';
+import { CandidatesCriteria, WaitlistRepositoryPort } from '../../domain/ports/waitlistRepository.port';
 import { ORDER } from '../constants/waitlist.repository.constants';
 
-const map = (r: WaitlistRow): WaitlistEntry => ({
-  id: Number(r.id),
-  patientId: r.patientId,
-  identifierType: r.identifierType,
-  specialtyCode: r.specialtyCode,
-  centerId: r.centerId,
-  priority: r.priority as WaitlistEntry['priority'],
-  entryDate: toLocalDate(r.entryDate),
+const toWaitlistEntry = (row: WaitlistRow): WaitlistEntry => ({
+  id: Number(row.id),
+  patientId: row.patientId,
+  identifierType: row.identifierType,
+  specialtyCode: row.specialtyCode,
+  centerId: row.centerId,
+  priority: row.priority as WaitlistEntry['priority'],
+  entryDate: toLocalDate(row.entryDate),
 });
 
 interface AppointmentInConflict {
@@ -27,9 +27,9 @@ export class WaitlistRepository extends WaitlistRepositoryPort {
     super();
   }
 
-  private async conflicts(c: CandidatesCriteria): Promise<Map<string, AppointmentInConflict>> {
+  private async conflicts(criteria: CandidatesCriteria): Promise<Map<string, AppointmentInConflict>> {
     const appointments = await this.db.client.appointment.findMany({
-      where: { status: { not: 'cancelled' }, startsAt: { lt: c.endsAt }, endsAt: { gt: c.startsAt } },
+      where: { status: { not: 'cancelled' }, startsAt: { lt: criteria.endsAt }, endsAt: { gt: criteria.startsAt } },
       select: { id: true, patientId: true, startsAt: true },
       orderBy: { startsAt: 'asc' },
     });
@@ -40,8 +40,8 @@ export class WaitlistRepository extends WaitlistRepositoryPort {
     return byPatient;
   }
 
-  private base(c: CandidatesCriteria): Prisma.WaitlistWhereInput {
-    return { centerId: c.centerId, specialtyCode: c.specialtyCode, status: 'active' };
+  private base(criteria: CandidatesCriteria): Prisma.WaitlistWhereInput {
+    return { centerId: criteria.centerId, specialtyCode: criteria.specialtyCode, status: 'active' };
   }
 
   async findCandidates(criteria: CandidatesCriteria, limit: number): Promise<WaitlistEntry[]> {
@@ -51,7 +51,7 @@ export class WaitlistRepository extends WaitlistRepositoryPort {
       orderBy: ORDER,
       take: limit,
     });
-    return rows.map(map);
+    return rows.map(toWaitlistEntry);
   }
 
   async countEligible(criteria: CandidatesCriteria): Promise<number> {
@@ -72,7 +72,7 @@ export class WaitlistRepository extends WaitlistRepositoryPort {
       orderBy: ORDER,
       take: limit,
     });
-    return rows.map((f) => ({ ...map(f), ...conflicts.get(f.patientId)! }));
+    return rows.map((row) => ({ ...toWaitlistEntry(row), ...conflicts.get(row.patientId)! }));
   }
 
   async list(
@@ -94,7 +94,7 @@ export class WaitlistRepository extends WaitlistRepositoryPort {
       }),
       this.db.client.waitlist.count({ where }),
     ]);
-    return { items: rows.map(map), total };
+    return { items: rows.map(toWaitlistEntry), total };
   }
 
   async markAssigned(patientId: string, centerId: string, specialtyCode: number): Promise<void> {

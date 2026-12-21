@@ -2,9 +2,9 @@ import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Roles, ServiceOnly } from '@/shared/infrastructure/interceptors/guards/roles.decorator';
-import { VerifyAccessCodeBody } from '../../application/dto/verify-access-code.body';
-import { ListUsersUseCase } from '../../application/use-cases/list-users.use-case';
-import { VerifyAccessCodeUseCase } from '../../application/use-cases/verify-access-code.use-case';
+import { VerifyAccessCodeBody } from '../../application/dto/verifyAccessCode.body';
+import { ListUsersUseCase } from '../../application/useCases/listUsers.useCase';
+import { VerifyAccessCodeUseCase } from '../../application/useCases/verifyAccessCode.useCase';
 
 @ApiTags('users')
 @Controller('users')

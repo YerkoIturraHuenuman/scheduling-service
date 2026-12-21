@@ -2,22 +2,22 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { Prisma } from '@/shared/infrastructure/database/prisma/generated/client';
 import { NewOffer, Offer, RecordableResponse } from '../../domain/entities/offer.entity';
-import { OffersRepositoryPort } from '../../domain/ports/offers-repository.port';
+import { OffersRepositoryPort } from '../../domain/ports/offersRepository.port';
 import { INCLUDE } from '../constants/offers.repository.constants';
 
-const map = (o: Prisma.OfferGetPayload<{ include: typeof INCLUDE }>): Offer => ({
-  id: Number(o.id),
-  slotId: Number(o.slotId),
-  patientId: o.patientId,
-  identifierType: o.waitlist.identifierType,
-  waitlistId: Number(o.waitlistId),
-  order: o.order,
-  reason: o.reason,
-  response: o.response as Offer['response'],
-  offeredAt: o.offeredAt,
-  offeredBy: o.offeredBy,
-  answeredAt: o.answeredAt,
-  answeredBy: o.answeredBy,
+const toOffer = (row: Prisma.OfferGetPayload<{ include: typeof INCLUDE }>): Offer => ({
+  id: Number(row.id),
+  slotId: Number(row.slotId),
+  patientId: row.patientId,
+  identifierType: row.waitlist.identifierType,
+  waitlistId: Number(row.waitlistId),
+  order: row.order,
+  reason: row.reason,
+  response: row.response as Offer['response'],
+  offeredAt: row.offeredAt,
+  offeredBy: row.offeredBy,
+  answeredAt: row.answeredAt,
+  answeredBy: row.answeredBy,
 });
 
 @Injectable()
@@ -39,22 +39,22 @@ export class OffersRepository extends OffersRepositoryPort {
       },
       include: INCLUDE,
     });
-    return map(created);
+    return toOffer(created);
   }
 
   async get(offerId: number): Promise<Offer | null> {
     const row = await this.db.client.offer.findUnique({ where: { id: BigInt(offerId) }, include: INCLUDE });
-    return row ? map(row) : null;
+    return row ? toOffer(row) : null;
   }
 
   async getForUpdate(offerId: number): Promise<Offer | null> {
     return this.get(offerId);
   }
 
-  async recordResponse(offerId: number, response: RecordableResponse, at: Date, por: string): Promise<Offer> {
+  async recordResponse(offerId: number, response: RecordableResponse, at: Date, answeredBy: string): Promise<Offer> {
     await this.db.client.offer.updateMany({
       where: { id: BigInt(offerId), response: 'pending' },
-      data: { response, answeredAt: at, answeredBy: por },
+      data: { response, answeredAt: at, answeredBy: answeredBy },
     });
     return (await this.get(offerId))!;
   }
@@ -65,7 +65,7 @@ export class OffersRepository extends OffersRepositoryPort {
       include: INCLUDE,
       orderBy: { order: 'asc' },
     });
-    return rows.map(map);
+    return rows.map(toOffer);
   }
 
   async getPendingBySlot(slotId: number): Promise<Offer | null> {
@@ -73,12 +73,12 @@ export class OffersRepository extends OffersRepositoryPort {
       where: { slotId: BigInt(slotId), response: 'pending' },
       include: INCLUDE,
     });
-    return row ? map(row) : null;
+    return row ? toOffer(row) : null;
   }
 
   async patientsAlreadyOffered(slotId: number): Promise<string[]> {
     const rows = await this.db.client.offer.findMany({ where: { slotId: BigInt(slotId) }, select: { patientId: true } });
-    return rows.map((f) => f.patientId);
+    return rows.map((row) => row.patientId);
   }
 
   async nextOrder(slotId: number): Promise<number> {

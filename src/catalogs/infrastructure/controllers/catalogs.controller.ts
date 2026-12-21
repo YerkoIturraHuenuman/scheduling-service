@@ -1,8 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { GetNowUseCase } from '../../application/use-cases/get-now.use-case';
-import { ListCentersUseCase } from '../../application/use-cases/list-centers.use-case';
-import { ListSpecialtiesUseCase } from '../../application/use-cases/list-specialties.use-case';
+import { GetNowUseCase } from '../../application/useCases/getNow.useCase';
+import { ListCentersUseCase } from '../../application/useCases/listCenters.useCase';
+import { ListSpecialtiesUseCase } from '../../application/useCases/listSpecialties.useCase';
 
 @ApiTags('catalogs')
 @Controller('catalogs')

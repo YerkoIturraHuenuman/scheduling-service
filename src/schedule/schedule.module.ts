@@ -1,19 +1,19 @@
 import { Module } from '@nestjs/common';
-import { ChangeAppointmentStatusUseCase } from './application/use-cases/change-appointment-status.use-case';
-import { GetAppointmentsToRemindUseCase } from './application/use-cases/get-appointments-to-remind.use-case';
-import { RecoverSlotUseCase } from './application/use-cases/recover-slot.use-case';
-import { GetDailyScheduleUseCase } from './application/use-cases/get-daily-schedule.use-case';
-import { ScheduleQueryPort } from './domain/ports/schedule-query.port';
-import { AppointmentsRepositoryPort } from './domain/ports/appointments-repository.port';
-import { SlotsRepositoryPort } from './domain/ports/slots-repository.port';
-import { AttendanceHistoryPort } from './domain/ports/attendance-history.port';
+import { ChangeAppointmentStatusUseCase } from './application/useCases/changeAppointmentStatus.useCase';
+import { GetAppointmentsToRemindUseCase } from './application/useCases/getAppointmentsToRemind.useCase';
+import { RecoverSlotUseCase } from './application/useCases/recoverSlot.useCase';
+import { GetDailyScheduleUseCase } from './application/useCases/getDailySchedule.useCase';
+import { ScheduleQueryPort } from './domain/ports/scheduleQuery.port';
+import { AppointmentsRepositoryPort } from './domain/ports/appointmentsRepository.port';
+import { SlotsRepositoryPort } from './domain/ports/slotsRepository.port';
+import { AttendanceHistoryPort } from './domain/ports/attendanceHistory.port';
 import { ScheduleController } from './infrastructure/controllers/schedule.controller';
 import { RemindersController } from './infrastructure/controllers/reminders.controller';
 import { AppointmentsController } from './infrastructure/controllers/appointments.controller';
 import { AppointmentsRepository } from './infrastructure/repositories/appointments.repository';
 import { SlotsRepository } from './infrastructure/repositories/slots.repository';
-import { ScheduleQueryRepository } from './infrastructure/repositories/schedule-query.repository';
-import { AttendanceHistoryRepository } from './infrastructure/repositories/attendance-history.repository';
+import { ScheduleQueryRepository } from './infrastructure/repositories/scheduleQuery.repository';
+import { AttendanceHistoryRepository } from './infrastructure/repositories/attendanceHistory.repository';
 
 @Module({
   controllers: [ScheduleController, AppointmentsController, RemindersController],

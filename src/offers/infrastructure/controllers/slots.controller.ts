@@ -1,13 +1,13 @@
 import { Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CandidatesQuery } from '../../application/dto/slot-candidates.dto';
-import { ListSlotsQuery } from '../../application/dto/list-slots.query';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
-import { ListSlotOffersUseCase } from '../../application/use-cases/list-slot-offers.use-case';
-import { OfferSlotUseCase } from '../../application/use-cases/offer-slot.use-case';
-import { ListSlotsUseCase } from '../../application/use-cases/list-slots.use-case';
-import { GetSlotCandidatesUseCase } from '../../application/use-cases/get-slot-candidates.use-case';
+import { CandidatesQuery } from '../../application/dto/slotCandidates.dto';
+import { ListSlotsQuery } from '../../application/dto/listSlots.query';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
+import { ListSlotOffersUseCase } from '../../application/useCases/listSlotOffers.useCase';
+import { OfferSlotUseCase } from '../../application/useCases/offerSlot.useCase';
+import { ListSlotsUseCase } from '../../application/useCases/listSlots.useCase';
+import { GetSlotCandidatesUseCase } from '../../application/useCases/getSlotCandidates.useCase';
 
 @ApiTags('slots')
 @Controller('slots')

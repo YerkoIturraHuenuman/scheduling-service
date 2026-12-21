@@ -1,9 +1,9 @@
 import { Body, Controller, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { SessionClaims } from '@/shared/application/dto/session-claims';
-import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/current-actor.decorator';
+import { SessionClaims } from '@/shared/application/dto/sessionClaims';
+import { CurrentActor } from '@/shared/infrastructure/interceptors/guards/currentActor.decorator';
 import { RecordResponseBody, RecordedResponseDto } from '../../application/dto/offer.dto';
-import { RecordOfferResponseUseCase } from '../../application/use-cases/record-offer-response.use-case';
+import { RecordOfferResponseUseCase } from '../../application/useCases/recordOfferResponse.useCase';
 
 @ApiTags('offers')
 @Controller('offers')

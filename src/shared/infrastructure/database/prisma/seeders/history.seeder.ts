@@ -1,12 +1,12 @@
-import { toAttendance } from './mappers/source-rows.mapper';
-import { readCsv } from './read-data';
+import { toAttendance } from './mappers/sourceRows.mapper';
+import { readCsv } from './readData';
 import { Seeder } from './seeder';
 
 export const historySeeder: Seeder = {
   name: 'attendance-history',
-  async run(tx) {
+  async run(transaction) {
     const rows = readCsv('historial_asistencia.csv').map(toAttendance);
-    await tx.attendanceHistory.createMany({ data: rows, skipDuplicates: true });
+    await transaction.attendanceHistory.createMany({ data: rows, skipDuplicates: true });
     return rows.length;
   },
 };

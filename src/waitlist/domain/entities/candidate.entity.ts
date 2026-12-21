@@ -1,4 +1,4 @@
-import { WaitlistEntry } from './waitlist-entry';
+import { WaitlistEntry } from './waitlistEntry';
 
 export interface Candidate extends WaitlistEntry {
   position: number;

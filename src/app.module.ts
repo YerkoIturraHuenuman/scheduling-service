@@ -11,7 +11,7 @@ import { OffersModule } from './offers/offers.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { Env, validateEnv } from './shared/infrastructure/config/env';
 import { SecurityModule } from './shared/infrastructure/config/security.module';
-import { JwtAuthGuard } from './shared/infrastructure/interceptors/guards/jwt-auth.guard';
+import { JwtAuthGuard } from './shared/infrastructure/interceptors/guards/jwtAuth.guard';
 import { SharedModule } from './shared/infrastructure/config/shared.module';
 import { DatabaseModule } from './shared/infrastructure/database/prisma/database.module';
 import { UsersModule } from './users/users.module';

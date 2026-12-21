@@ -1,5 +1,5 @@
-import { toAppointment } from './mappers/source-rows.mapper';
-import { readCsv } from './read-data';
+import { toAppointment } from './mappers/sourceRows.mapper';
+import { readCsv } from './readData';
 import { Seeder } from './seeder';
 
 export const scheduleSeeder: Seeder = {

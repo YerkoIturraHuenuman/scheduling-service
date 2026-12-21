@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '@/shared/infrastructure/database/prisma/db.service';
 import { Center } from '../../domain/entities/center.entity';
 import { Specialty } from '../../domain/entities/specialty.entity';
-import { CatalogsRepositoryPort } from '../../domain/ports/catalogs-repository.port';
+import { CatalogsRepositoryPort } from '../../domain/ports/catalogsRepository.port';
 
 @Injectable()
 export class CatalogsRepository extends CatalogsRepositoryPort {
@@ -15,14 +15,14 @@ export class CatalogsRepository extends CatalogsRepositoryPort {
       include: { region: true, commune: true },
       orderBy: { id: 'asc' },
     });
-    return rows.map((c) => ({
-      id: c.id,
-      name: c.name,
-      deisCode: c.deisCode,
-      regionCode: c.regionCode,
-      regionName: c.region.name,
-      communeCode: c.communeCode,
-      communeName: c.commune.name,
+    return rows.map((center) => ({
+      id: center.id,
+      name: center.name,
+      deisCode: center.deisCode,
+      regionCode: center.regionCode,
+      regionName: center.region.name,
+      communeCode: center.communeCode,
+      communeName: center.commune.name,
     }));
   }
 
@@ -31,6 +31,6 @@ export class CatalogsRepository extends CatalogsRepositoryPort {
       where: { professionals: { some: {} } },
       orderBy: { name: 'asc' },
     });
-    return rows.map((e) => ({ code: e.code, name: e.name }));
+    return rows.map((specialty) => ({ code: specialty.code, name: specialty.name }));
   }
 }

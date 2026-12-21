@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ReminderCandidatesQuery } from '../../application/dto/reminder-candidates.dto';
-import { GetAppointmentsToRemindUseCase } from '../../application/use-cases/get-appointments-to-remind.use-case';
+import { ReminderCandidatesQuery } from '../../application/dto/reminderCandidates.dto';
+import { GetAppointmentsToRemindUseCase } from '../../application/useCases/getAppointmentsToRemind.useCase';
 
 @ApiTags('reminders')
 @Controller('reminders')

@@ -1,21 +1,21 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@/schedule/schedule.module';
 import { WaitlistModule } from '@/waitlist/waitlist.module';
-import { ListSlotOffersUseCase } from './application/use-cases/list-slot-offers.use-case';
-import { OfferSlotUseCase } from './application/use-cases/offer-slot.use-case';
-import { RecordOfferResponseUseCase } from './application/use-cases/record-offer-response.use-case';
-import { ListSlotsUseCase } from './application/use-cases/list-slots.use-case';
-import { GetSlotCandidatesUseCase } from './application/use-cases/get-slot-candidates.use-case';
-import { OffersRepositoryPort } from './domain/ports/offers-repository.port';
-import { SlotRecoveryPort } from './domain/ports/slot-recovery.port';
+import { ListSlotOffersUseCase } from './application/useCases/listSlotOffers.useCase';
+import { OfferSlotUseCase } from './application/useCases/offerSlot.useCase';
+import { RecordOfferResponseUseCase } from './application/useCases/recordOfferResponse.useCase';
+import { ListSlotsUseCase } from './application/useCases/listSlots.useCase';
+import { GetSlotCandidatesUseCase } from './application/useCases/getSlotCandidates.useCase';
+import { OffersRepositoryPort } from './domain/ports/offersRepository.port';
+import { SlotRecoveryPort } from './domain/ports/slotRecovery.port';
 import { CandidatesPort } from './domain/ports/candidates.port';
-import { ReadSlotsPort } from './domain/ports/read-slots.port';
+import { ReadSlotsPort } from './domain/ports/readSlots.port';
 import { OffersController } from './infrastructure/controllers/offers.controller';
 import { SlotsController } from './infrastructure/controllers/slots.controller';
 import { OffersRepository } from './infrastructure/repositories/offers.repository';
-import { SlotRecoveryService } from './infrastructure/services/slot-recovery.service';
-import { ReadSlotsRepository } from './infrastructure/repositories/read-slots.repository';
-import { WaitlistCandidatesService } from './infrastructure/services/waitlist-candidates.service';
+import { SlotRecoveryService } from './infrastructure/services/slotRecovery.service';
+import { ReadSlotsRepository } from './infrastructure/repositories/readSlots.repository';
+import { WaitlistCandidatesService } from './infrastructure/services/waitlistCandidates.service';
 
 @Module({
   imports: [WaitlistModule, ScheduleModule],

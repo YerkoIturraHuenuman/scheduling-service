@@ -1,15 +1,15 @@
-import { toWaitlistEntry } from './mappers/source-rows.mapper';
-import { readCsv } from './read-data';
+import { toWaitlistEntry } from './mappers/sourceRows.mapper';
+import { readCsv } from './readData';
 import { Seeder } from './seeder';
 
 export const waitlistSeeder: Seeder = {
   name: 'waitlist',
-  async run(tx) {
+  async run(transaction) {
     const entries = readCsv('lista_espera.csv').map(toWaitlistEntry);
     for (const entry of entries) {
       const { priority, entryDate, ...key } = entry;
       const data = { priority, entryDate };
-      await tx.waitlist.upsert({
+      await transaction.waitlist.upsert({
         where: {
           patientId_specialtyCode_centerId: {
             patientId: entry.patientId,

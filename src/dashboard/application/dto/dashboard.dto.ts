@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { DashboardSummary, LOST_REASONS, LostReason } from '../../domain/entities/dashboard-summary.entity';
+import { DashboardSummary, LOST_REASONS, LostReason } from '../../domain/entities/dashboardSummary.entity';
 
 export class DashboardQuery {
   @IsString()
