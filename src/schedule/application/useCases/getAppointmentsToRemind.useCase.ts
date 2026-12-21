@@ -15,31 +15,31 @@ export class GetAppointmentsToRemindUseCase {
     private readonly clock: ClockPort,
   ) {}
 
-  async execute(q: ReminderCandidatesQuery): Promise<AppointmentToRemindDto[]> {
-    const filter = RemindersFilterMapper.toModel(q);
+  async execute(query: ReminderCandidatesQuery): Promise<AppointmentToRemindDto[]> {
+    const filter = RemindersFilterMapper.toModel(query);
     const now = this.clock.now();
     const appointments = (await this.schedule.dayAppointments(filter.centerId, filter.date)).filter(
-      (c) => c.status === 'scheduled' && c.startsAt.getTime() > now.getTime(),
+      (appointment) => appointment.status === 'scheduled' && appointment.startsAt.getTime() > now.getTime(),
     );
     const { from, to } = NoShowRiskRules.riskWindow(now);
     const noShows = await this.history.noShowsByPatient(
-      [...new Set(appointments.map((c) => c.patientId))],
+      [...new Set(appointments.map((appointment) => appointment.patientId))],
       from,
       to,
     );
-    return appointments.map((c) => {
-      const n = noShows.get(c.patientId) ?? 0;
-      return {
-        appointmentId: c.id,
-        patientId: c.patientId,
-        identifierType: c.identifierType,
-        startsAt: toLocalIso(c.startsAt),
-        professional: c.professionalName,
-        specialty: c.specialtyName,
-        room: c.room,
-        noShows90d: n,
-        noShowRisk: NoShowRiskRules.isNoShowRisk(n),
-      };
-    });
+    return appointments
+      .map((appointment) => ({ appointment: appointment, noShows: noShows.get(appointment.patientId) ?? 0 }))
+      .filter(({ noShows: noShowCount }) => noShowCount > 0)
+      .map(({ appointment: appointment, noShows: noShowCount }) => ({
+        appointmentId: appointment.id,
+        patientId: appointment.patientId,
+        identifierType: appointment.identifierType,
+        startsAt: toLocalIso(appointment.startsAt),
+        professional: appointment.professionalName,
+        specialty: appointment.specialtyName,
+        room: appointment.room,
+        noShows90d: noShowCount,
+        noShowRisk: NoShowRiskRules.isNoShowRisk(noShowCount),
+      }));
   }
 }

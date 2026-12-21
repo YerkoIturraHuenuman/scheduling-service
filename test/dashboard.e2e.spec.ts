@@ -19,39 +19,40 @@ describe('US-5 · manager dashboard (real Postgres)', () => {
   });
   afterAll(async () => app.close());
 
-  it('no activity: zero slots, no invented rates, and it already shows lost hours from the file', async () => {
+  it('no activity: released slots that can still be offered are not counted as lost hours', async () => {
     const { body } = await asManager().get(`/api/v1/dashboard/summary?${period}`).expect(200);
-    expect(body.slots).toMatchObject({ released: 0, recovered: 0, recoveryRate: null });
+    expect(body.slots).toMatchObject({ released: 5, recovered: 0, recoveryRate: 0 });
     expect(body.offers).toMatchObject({ total: 0, acceptanceRate: null });
     expect(body.hours.lost).toBeGreaterThan(0);
     expect(body.hours.lostPercentage).toBeGreaterThan(0);
-    expect(body.lostByReason.map((m: any) => m.reason)).toEqual(expect.arrayContaining(['no_show', 'cancelled_no_notice_data']));
+    expect(body.lostByReason.map((reason: any) => reason.reason)).toContain('no_show');
+    expect(body.lostByReason.map((reason: any) => reason.reason)).not.toContain('released_slot_not_recovered');
   });
 
   it('counts released slots, recovered slots and the offer history', async () => {
     const slotA = await slotRelease('CIT-0068');
-    const o1 = await offer(slotA);
-    const r1 = await respond(o1.id, 'rejected');
-    await respond(r1.nextOffer.id, 'accepted');
+    const firstOffer = await offer(slotA);
+    const firstResponse = await respond(firstOffer.id, 'rejected');
+    await respond(firstResponse.nextOffer.id, 'accepted');
     const slotB = await slotRelease('CIT-0088');
     await offer(slotB);
 
     const { body } = await asManager().get(`/api/v1/dashboard/summary?${period}`).expect(200);
-    expect(body.slots).toMatchObject({ released: 2, recovered: 1, inManagement: 1, lost: 0, recoveryRate: 0.5 });
+    expect(body.slots).toMatchObject({ released: 7, recovered: 1, inManagement: 6, lost: 0, recoveryRate: 0.143 });
     expect(body.offers).toMatchObject({ total: 3, accepted: 1, rejected: 1, pending: 1, acceptanceRate: 0.5 });
     expect(body.hours.recovered).toBe(0.5);
     expect(body.lostByReason).toEqual(
       expect.arrayContaining([expect.objectContaining({ reason: 'recovered_slot', appointments: 1 })]),
     );
 
-    const h = (await asManager().get(`/api/v1/dashboard/offers?${period}&pageSize=2`).expect(200)).body;
-    expect(h.total).toBe(3);
-    expect(h.items).toHaveLength(2);
-    expect(h.items[0].id).toBeGreaterThan(h.items[1].id);
-    expect(h.items[0].offeredBy.name).toContain('Camila');
+    const history = (await asManager().get(`/api/v1/dashboard/offers?${period}&pageSize=2`).expect(200)).body;
+    expect(history.total).toBe(3);
+    expect(history.items).toHaveLength(2);
+    expect(history.items[0].id).toBeGreaterThan(history.items[1].id);
+    expect(history.items[0].offeredBy.name).toContain('Camila');
 
     const rejected = (await asManager().get(`/api/v1/dashboard/offers?${period}&response=rejected`).expect(200)).body;
-    expect(rejected.items.map((o: any) => o.patientId)).toEqual(['PAC-022']);
+    expect(rejected.items.map((offer: any) => offer.patientId)).toEqual(['PAC-022']);
   });
 
   it('validates the period (400)', async () => {

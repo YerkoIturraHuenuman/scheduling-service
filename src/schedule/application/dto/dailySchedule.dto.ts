@@ -34,4 +34,5 @@ export interface DailyScheduleDto {
   rooms: ScheduleRoomDto[];
   nextCursor: string | null;
   professionals: { id: string; name: string }[];
+  hours: number[];
 }

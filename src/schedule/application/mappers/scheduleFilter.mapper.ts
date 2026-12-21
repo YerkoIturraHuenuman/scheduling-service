@@ -9,6 +9,8 @@ export abstract class ScheduleFilterMapper {
       centerId: query.centerId,
       professionalId: query.professionalId,
       status: query.status,
+      riskOnly: query.riskOnly,
+      hour: query.hour,
       offset: query.cursor ? Number.parseInt(query.cursor, 10) : 0,
       limit: query.limit ?? DEFAULT_PAGE_SIZE,
     };

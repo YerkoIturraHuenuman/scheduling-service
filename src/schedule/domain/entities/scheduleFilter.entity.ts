@@ -5,6 +5,8 @@ export interface ScheduleFilter {
   centerId: string;
   professionalId?: string;
   status?: AppointmentStatus;
+  riskOnly?: boolean;
+  hour?: number;
   offset: number;
   limit: number;
 }
